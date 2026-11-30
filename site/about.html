@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About — ReLoop</title>
+    <script>try{if(localStorage.getItem('reloop_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♻️</text></svg>">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar" id="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="logo">
+                <span class="logo-icon">♻️</span>
+                <span class="logo-text">Re<span class="highlight">Loop</span></span>
+            </a>
+            <ul class="nav-links" id="navLinks">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="marketplace.html">Marketplace</a></li>
+                <li><a href="how-it-works.html">How It Works</a></li>
+                <li><a href="pricing.html">Pricing</a></li>
+                <li><a href="roadmap.html">Roadmap</a></li>
+                <li><a href="about.html" class="active">About</a></li>
+            </ul>
+            <div class="nav-right">
+                <button type="button" class="theme-toggle" id="themeToggle" data-theme-toggle aria-label="Toggle light and dark theme">
+                    <span class="theme-toggle-icon">🌙</span><span>Dark</span>
+                </button>
+                <div class="nav-actions" id="navActions">
+                    <button type="button" class="btn btn-outline btn-sm" data-action="open-login">Log In</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-action="open-signup">Get Started</button>
+                </div>
+                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle menu">
+                    <span></span><span></span><span></span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Page Hero -->
+    <section class="page-hero">
+        <div class="container">
+            <span class="section-tag">About ReLoop</span>
+            <h1>Building a <span class="gradient-text">Circular Future</span></h1>
+            <p class="page-hero-desc">ReLoop is a Digital Economy Project building a circular rental, resale, and reuse marketplace — starting with college students.</p>
+        </div>
+    </section>
+
+    <!-- Mission -->
+    <section class="section">
+        <div class="container">
+            <div class="about-split">
+                <div class="about-content">
+                    <span class="section-tag">Our Mission</span>
+                    <h2>Access Over Ownership</h2>
+                    <p>We believe that most products don't need to be bought new. A camera needed for one weekend, a laptop for exam week, a bicycle for a semester — these can all be accessed temporarily, affordably, and sustainably.</p>
+                    <p>ReLoop exists to make <strong>temporary access affordable</strong>, allow product owners to <strong>earn from underused products</strong>, and create a <strong>circular ecosystem</strong> where every product gets its maximum useful life.</p>
+                </div>
+                <div class="about-visual">
+                    <div class="about-values">
+                        <div class="value-card">
+                            <span>♻️</span>
+                            <h4>Circularity</h4>
+                            <p>Every transaction extends a product's life</p>
+                        </div>
+                        <div class="value-card">
+                            <span>🤝</span>
+                            <h4>Trust</h4>
+                            <p>Verified histories, ratings, and transparency</p>
+                        </div>
+                        <div class="value-card">
+                            <span>💰</span>
+                            <h4>Affordability</h4>
+                            <p>Pay only for what you use, when you need it</p>
+                        </div>
+                        <div class="value-card">
+                            <span>🌱</span>
+                            <h4>Sustainability</h4>
+                            <p>Less waste, fewer new products, less impact</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- The Problem & Solution -->
+    <section class="section section-alt">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">The Challenge</span>
+                <h2>Why <span class="gradient-text">ReLoop</span> Exists</h2>
+            </div>
+            <div class="problem-solution">
+                <div class="ps-card problem">
+                    <h3>❌ The Problem</h3>
+                    <ul>
+                        <li>Students need expensive products they can't afford to buy</li>
+                        <li>Owners have products sitting idle, losing value</li>
+                        <li>Second-hand markets lack trust — no verified product histories</li>
+                        <li>Products are discarded prematurely, creating unnecessary waste</li>
+                        <li>No easy way to rent everyday items peer-to-peer</li>
+                    </ul>
+                </div>
+                <div class="ps-card solution">
+                    <h3>✅ The ReLoop Solution</h3>
+                    <ul>
+                        <li>Usage-based pricing makes temporary access affordable</li>
+                        <li>Owners earn from their underused products</li>
+                        <li>Digital Product Passports create verified, transparent histories</li>
+                        <li>Ratings and reviews build trust between users</li>
+                        <li>A platform designed specifically for peer-to-peer circular transactions</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Interactive Estimated Development Cost -->
+    <section class="section">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Interactive Budget Explorer</span>
+                <h2>Estimated <span class="gradient-text">MVP Development Cost</span></h2>
+                <p class="section-desc">Explore the proposed MVP budget by delivery model or toggle individual cost components below.</p>
+            </div>
+
+            <div class="cost-toolbar">
+                <button type="button" class="filter-chip active" data-cost-mode="baseline">📋 Document Baseline (₹2.15L–₹4.40L)</button>
+                <button type="button" class="filter-chip" data-cost-mode="student">🎓 Student Team</button>
+                <button type="button" class="filter-chip" data-cost-mode="freelancer">💻 Freelancers</button>
+                <button type="button" class="filter-chip" data-cost-mode="agency">🏢 Full Agency</button>
+            </div>
+
+            <div class="cost-table-wrapper">
+                <table class="cost-table">
+                    <thead>
+                        <tr>
+                            <th>Component (Toggle to Include)</th>
+                            <th>Estimated Cost</th>
+                            <th>Purpose</th>
+                        </tr>
+                    </thead>
+                    <tbody id="mvpCostBody">
+                        <tr>
+                            <td>🎨 UI/UX Design</td>
+                            <td>₹15,000–₹30,000</td>
+                            <td>App/web screens and user experience</td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td><strong>Total Estimated MVP Cost</strong></td>
+                            <td colspan="2" id="mvpCostTotal"><strong>₹2,15,000 – ₹4,40,000</strong></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div class="pricing-note">
+                <p>💡 <strong>Note:</strong> These are proposed estimates for project planning. Actual costs depend on whether ReLoop is built by students, freelancers, an agency, or an in-house team. Blockchain, payment gateway, cloud hosting, and other costs may vary with implementation choices and transaction volume.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="section cta-section">
+        <div class="container">
+            <div class="cta-card">
+                <h2>Interested in <span class="gradient-text">ReLoop</span>?</h2>
+                <p>Whether you want to join as a user, contribute as a developer, or partner with us — we'd love to hear from you.</p>
+                <div class="cta-buttons">
+                    <button type="button" class="btn btn-white btn-lg" data-action="open-contact">Get in Touch</button>
+                    <a href="roadmap.html" class="btn btn-outline-white btn-lg">See Our Roadmap</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div class="footer-brand">
+                    <a href="index.html" class="logo">
+                        <span class="logo-icon">♻️</span>
+                        <span class="logo-text">Re<span class="highlight">Loop</span></span>
+                    </a>
+                    <p>Circular Rental, Resale &amp; Reuse Marketplace.</p>
+                </div>
+                <div class="footer-links">
+                    <h4>Platform</h4>
+                    <ul>
+                        <li><a href="marketplace.html">Marketplace</a></li>
+                        <li><a href="how-it-works.html">How It Works</a></li>
+                        <li><a href="pricing.html">Pricing</a></li>
+                        <li><a href="roadmap.html">Roadmap</a></li>
+                        <li><a href="about.html">About</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4>Categories</h4>
+                    <ul>
+                        <li><a href="marketplace.html?category=Cameras">Cameras</a></li>
+                        <li><a href="marketplace.html?category=Laptops">Laptops</a></li>
+                        <li><a href="marketplace.html?category=Bicycles">Bicycles</a></li>
+                        <li><a href="marketplace.html?category=Accessories">Accessories</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4>Support</h4>
+                    <ul>
+                        <li><a href="#" data-info-modal="help">Help Center</a></li>
+                        <li><a href="#" data-info-modal="safety">Safety</a></li>
+                        <li><a href="#" data-info-modal="terms">Terms</a></li>
+                        <li><a href="#" data-info-modal="privacy">Privacy</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2026 ReLoop. Digital Economy Project — Circular Marketplace.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="js/main.js"></script>
+</body>
+</html>

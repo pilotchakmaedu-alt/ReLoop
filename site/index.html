@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ReLoop — Circular Rental, Resale &amp; Reuse Marketplace</title>
+    <script>try{if(localStorage.getItem('reloop_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♻️</text></svg>">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar" id="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="logo">
+                <span class="logo-icon">♻️</span>
+                <span class="logo-text">Re<span class="highlight">Loop</span></span>
+            </a>
+            <ul class="nav-links" id="navLinks">
+                <li><a href="index.html" class="active">Home</a></li>
+                <li><a href="marketplace.html">Marketplace</a></li>
+                <li><a href="how-it-works.html">How It Works</a></li>
+                <li><a href="pricing.html">Pricing</a></li>
+                <li><a href="roadmap.html">Roadmap</a></li>
+                <li><a href="about.html">About</a></li>
+            </ul>
+            <div class="nav-right">
+                <button type="button" class="theme-toggle" id="themeToggle" data-theme-toggle aria-label="Toggle light and dark theme">
+                    <span class="theme-toggle-icon">🌙</span><span>Dark</span>
+                </button>
+                <div class="nav-actions" id="navActions">
+                    <button type="button" class="btn btn-outline btn-sm" data-action="open-login">Log In</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-action="open-signup">Get Started</button>
+                </div>
+                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle menu">
+                    <span></span><span></span><span></span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="hero-bg-shapes">
+            <div class="shape shape-1"></div>
+            <div class="shape shape-2"></div>
+            <div class="shape shape-3"></div>
+        </div>
+        <div class="container hero-container">
+            <div class="hero-content">
+                <div class="hero-badge">🌱 Circular Economy Marketplace</div>
+                <h1>Rent, Resell &amp; <span class="gradient-text">Reuse</span> — The Smarter Way</h1>
+                <p class="hero-subtitle">ReLoop is a student-first marketplace where you can rent what you need, sell what you don't, and give every product a second life — all powered by Digital Product Passports.</p>
+                <div class="hero-cta">
+                    <a href="marketplace.html" class="btn btn-primary btn-lg">
+                        <span>Explore Marketplace</span>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                    </a>
+                    <button type="button" class="btn btn-ghost btn-lg" data-action="open-waitlist">Join Waitlist</button>
+                </div>
+                <div class="hero-stats">
+                    <div class="stat">
+                        <span class="stat-number">♻️</span>
+                        <span class="stat-label">Circular by Design</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-number">📱</span>
+                        <span class="stat-label">QR Product Passports</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-number">🎓</span>
+                        <span class="stat-label">Built for Students</span>
+                    </div>
+                </div>
+            </div>
+            <div class="hero-visual">
+                <div class="phone-mockup">
+                    <div class="phone-screen">
+                        <div class="app-header-mock">
+                            <span class="logo-mini">♻️ ReLoop Campus</span>
+                            <button type="button" class="notif-btn-mock" id="phoneNotifBtn" aria-label="Notifications">🔔</button>
+                        </div>
+                        <div class="app-search-box">
+                            <span>🔍</span>
+                            <input type="text" id="phoneSearchInput" placeholder="Search cameras, laptops, bikes..." aria-label="Quick search items">
+                        </div>
+                        <div class="app-categories">
+                            <button type="button" class="cat-pill active" data-phone-cat="All">All</button>
+                            <button type="button" class="cat-pill" data-phone-cat="Cameras">📷 Cameras</button>
+                            <button type="button" class="cat-pill" data-phone-cat="Laptops">💻 Laptops</button>
+                            <button type="button" class="cat-pill" data-phone-cat="Bicycles">🚲 Bikes</button>
+                        </div>
+                        <div class="phone-list" id="phoneMockupList"></div>
+                        <div class="phone-footer-action">
+                            <button type="button" class="btn btn-primary btn-sm btn-block" data-action="open-list-item">+ List Your Item</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Live Campus Marketplace Section -->
+    <section class="section section-alt" id="live-marketplace">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">🔥 Live Interactive Marketplace</span>
+                <h2>Browse &amp; <span class="gradient-text">Rent on Campus</span></h2>
+                <p class="section-desc">Filter live listings, inspect QR-based Digital Product Passports, calculate rental deposits, or list your own gear.</p>
+            </div>
+
+            <div class="marketplace-toolbar">
+                <div class="mp-search-wrap">
+                    <span>🔍</span>
+                    <input type="text" id="mpSearchInput" placeholder="Search by item name, category, or Passport ID (e.g. RL-2026)...">
+                </div>
+                <div class="mp-filters-row">
+                    <select id="mpModeSelect" class="mp-select" aria-label="Filter by transaction mode">
+                        <option value="all">Rent &amp; Resale</option>
+                        <option value="rent">For Rent Only</option>
+                        <option value="resale">For Resale</option>
+                    </select>
+                    <select id="mpSortSelect" class="mp-select" aria-label="Sort listings">
+                        <option value="featured">Sort: Featured</option>
+                        <option value="price-asc">Price: Low to High</option>
+                        <option value="rating">Top Rated</option>
+                    </select>
+                    <button type="button" class="btn btn-primary btn-sm" data-action="open-list-item">+ List an Item</button>
+                </div>
+            </div>
+
+            <div class="mp-category-tabs">
+                <div class="mp-tab-group">
+                    <button type="button" class="filter-chip active" data-mp-category="All">All Items</button>
+                    <button type="button" class="filter-chip" data-mp-category="Cameras">📷 Cameras</button>
+                    <button type="button" class="filter-chip" data-mp-category="Laptops">💻 Laptops</button>
+                    <button type="button" class="filter-chip" data-mp-category="Bicycles">🚲 Bicycles</button>
+                    <button type="button" class="filter-chip" data-mp-category="Accessories">🎧 Accessories</button>
+                </div>
+                <span class="mp-results-meta" id="mpResultsCount">Loading listings...</span>
+            </div>
+
+            <div class="marketplace-grid" id="marketplaceGrid" data-preview-limit="6"></div>
+
+            <div class="center-cta" style="margin-top:40px">
+                <a href="marketplace.html" class="btn btn-outline">View Full Marketplace →</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- What is ReLoop -->
+    <section class="section" id="about-preview">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">What is ReLoop?</span>
+                <h2>A <span class="gradient-text">Circular Marketplace</span> for the Next Generation</h2>
+                <p class="section-desc">ReLoop connects college students who need products with owners who have them — through rentals, resales, and verified product histories.</p>
+            </div>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">📱</div>
+                    <h3>Digital Product Passports</h3>
+                    <p>Every product gets a QR-based digital identity recording ownership, condition, rental history, repairs, and resale info — building transparency and trust.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🔄</div>
+                    <h3>Rent &amp; Resell</h3>
+                    <p>Need a camera for the weekend? Rent it. Done with your laptop? Resell it with a verified history. ReLoop makes temporary access affordable.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">⭐</div>
+                    <h3>Trust Through Reviews</h3>
+                    <p>Every completed transaction builds trust through ratings and reviews, creating a reliable community of verified users and products.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🎓</div>
+                    <h3>Student-First</h3>
+                    <p>Designed for college students — the people who need products the most but can afford them the least. Access over ownership.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🛡️</div>
+                    <h3>Secure Transactions</h3>
+                    <p>Refundable security deposits, integrated payments, and optional protection services keep every transaction safe and transparent.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🌍</div>
+                    <h3>Sustainable Impact</h3>
+                    <p>Every rental and resale extends a product's life, reduces waste, and moves us toward a circular economy — one transaction at a time.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works Preview -->
+    <section class="section section-alt">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Simple Process</span>
+                <h2>How <span class="gradient-text">ReLoop</span> Works</h2>
+            </div>
+            <div class="steps-row">
+                <div class="step-card">
+                    <div class="step-number">01</div>
+                    <div class="step-icon">📋</div>
+                    <h3>List Your Product</h3>
+                    <p>Upload your item, set your rental price or sale price, and get a Digital Product Passport with a QR code.</p>
+                </div>
+                <div class="step-connector">→</div>
+                <div class="step-card">
+                    <div class="step-number">02</div>
+                    <div class="step-icon">🔍</div>
+                    <h3>Browse &amp; Book</h3>
+                    <p>Find what you need, check the product's verified history, and book a rental or make a purchase.</p>
+                </div>
+                <div class="step-connector">→</div>
+                <div class="step-card">
+                    <div class="step-number">03</div>
+                    <div class="step-icon">🤝</div>
+                    <h3>Transact Safely</h3>
+                    <p>Pay securely through the platform. Security deposits are refunded when the product returns in good condition.</p>
+                </div>
+                <div class="step-connector">→</div>
+                <div class="step-card">
+                    <div class="step-number">04</div>
+                    <div class="step-icon">⭐</div>
+                    <h3>Rate &amp; Review</h3>
+                    <p>After the transaction, leave a review. Build your reputation and help the community trust each other.</p>
+                </div>
+            </div>
+            <div class="center-cta">
+                <a href="how-it-works.html" class="btn btn-primary">See Full Details →</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Interactive Transaction Example -->
+    <section class="section">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Interactive Simulator</span>
+                <h2>See a <span class="gradient-text">Rental in Action</span></h2>
+                <p class="section-desc">Adjust the product and rental duration below to see how ReLoop's usage-based pricing, 10% commission, and refundable deposit work.</p>
+            </div>
+
+            <div class="sim-controls-card">
+                <div class="sim-field">
+                    <label for="simProductPreset">Select Product</label>
+                    <select id="simProductPreset" class="form-control" style="width:100%">
+                        <option value="camera">📷 Camera (₹300/day)</option>
+                        <option value="laptop">💻 Laptop (₹500/week)</option>
+                        <option value="bicycle">🚲 Bicycle (₹600/month)</option>
+                    </select>
+                </div>
+                <div class="sim-field">
+                    <label for="simDuration">Rental Duration</label>
+                    <div class="sim-range-wrap">
+                        <input type="range" id="simDuration" min="1" max="14" value="3">
+                        <span class="sim-range-badge" id="simDurationBadge">3 days</span>
+                    </div>
+                </div>
+                <div class="sim-field">
+                    <button type="button" class="btn btn-primary btn-block" data-action="open-signup">Start Renting or Earning</button>
+                </div>
+            </div>
+
+            <div class="transaction-example">
+                <div class="tx-visual">
+                    <div class="tx-flow">
+                        <div class="tx-node tx-student">
+                            <span class="tx-emoji">🎓</span>
+                            <span>Student</span>
+                        </div>
+                        <div class="tx-arrow">
+                            <span class="tx-label" id="simFlowPay">Pays ₹900 + deposit</span>
+                            <div class="tx-arrow-line"></div>
+                        </div>
+                        <div class="tx-node tx-reloop">
+                            <span class="tx-emoji">♻️</span>
+                            <span>ReLoop</span>
+                        </div>
+                        <div class="tx-arrow">
+                            <span class="tx-label" id="simFlowOwner">Sends ₹810 to owner</span>
+                            <div class="tx-arrow-line"></div>
+                        </div>
+                        <div class="tx-node tx-owner">
+                            <span class="tx-emoji" id="simOwnerEmoji">📷</span>
+                            <span>Owner</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="tx-breakdown">
+                    <div class="tx-item">
+                        <span class="tx-key">Product</span>
+                        <span class="tx-value" id="simValProduct">Camera (Canon EOS M50)</span>
+                    </div>
+                    <div class="tx-item">
+                        <span class="tx-key">Rental Rate</span>
+                        <span class="tx-value" id="simValRate">₹300/day</span>
+                    </div>
+                    <div class="tx-item">
+                        <span class="tx-key">Duration</span>
+                        <span class="tx-value" id="simValDuration">3 days</span>
+                    </div>
+                    <div class="tx-item">
+                        <span class="tx-key">Total Rental</span>
+                        <span class="tx-value highlight-value" id="simValTotal">₹900</span>
+                    </div>
+                    <div class="tx-item">
+                        <span class="tx-key">ReLoop Commission (10%)</span>
+                        <span class="tx-value" id="simValCommission">₹90</span>
+                    </div>
+                    <div class="tx-item">
+                        <span class="tx-key">Owner Receives</span>
+                        <span class="tx-value highlight-value" id="simValOwner">₹810</span>
+                    </div>
+                    <div class="tx-item">
+                        <span class="tx-key">Security Deposit</span>
+                        <span class="tx-value" id="simValDeposit">₹1,500 (Refundable)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="section cta-section">
+        <div class="container">
+            <div class="cta-card">
+                <h2>Ready to Join the <span class="gradient-text">Circular Revolution</span>?</h2>
+                <p>Be among the first to experience ReLoop — the marketplace that makes access affordable, ownership flexible, and sustainability effortless.</p>
+                <div class="cta-buttons">
+                    <button type="button" class="btn btn-white btn-lg" data-action="open-signup">Get Started Free</button>
+                    <a href="pricing.html" class="btn btn-outline-white btn-lg">View Pricing</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div class="footer-brand">
+                    <a href="index.html" class="logo">
+                        <span class="logo-icon">♻️</span>
+                        <span class="logo-text">Re<span class="highlight">Loop</span></span>
+                    </a>
+                    <p>Circular Rental, Resale &amp; Reuse Marketplace. Making access affordable, ownership flexible, and sustainability effortless.</p>
+                </div>
+                <div class="footer-links">
+                    <h4>Platform</h4>
+                    <ul>
+                        <li><a href="marketplace.html">Marketplace</a></li>
+                        <li><a href="how-it-works.html">How It Works</a></li>
+                        <li><a href="pricing.html">Pricing</a></li>
+                        <li><a href="roadmap.html">Roadmap</a></li>
+                        <li><a href="about.html">About</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4>Categories</h4>
+                    <ul>
+                        <li><a href="marketplace.html?category=Cameras">Cameras</a></li>
+                        <li><a href="marketplace.html?category=Laptops">Laptops</a></li>
+                        <li><a href="marketplace.html?category=Bicycles">Bicycles</a></li>
+                        <li><a href="marketplace.html?category=Accessories">Accessories</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4>Support</h4>
+                    <ul>
+                        <li><a href="#" data-info-modal="help">Help Center</a></li>
+                        <li><a href="#" data-info-modal="safety">Safety</a></li>
+                        <li><a href="#" data-info-modal="terms">Terms</a></li>
+                        <li><a href="#" data-info-modal="privacy">Privacy</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2026 ReLoop. Digital Economy Project — Circular Marketplace.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="js/main.js"></script>
+</body>
+</html>

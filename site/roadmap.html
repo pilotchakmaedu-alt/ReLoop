@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roadmap — ReLoop</title>
+    <script>try{if(localStorage.getItem('reloop_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♻️</text></svg>">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar" id="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="logo">
+                <span class="logo-icon">♻️</span>
+                <span class="logo-text">Re<span class="highlight">Loop</span></span>
+            </a>
+            <ul class="nav-links" id="navLinks">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="marketplace.html">Marketplace</a></li>
+                <li><a href="how-it-works.html">How It Works</a></li>
+                <li><a href="pricing.html">Pricing</a></li>
+                <li><a href="roadmap.html" class="active">Roadmap</a></li>
+                <li><a href="about.html">About</a></li>
+            </ul>
+            <div class="nav-right">
+                <button type="button" class="theme-toggle" id="themeToggle" data-theme-toggle aria-label="Toggle light and dark theme">
+                    <span class="theme-toggle-icon">🌙</span><span>Dark</span>
+                </button>
+                <div class="nav-actions" id="navActions">
+                    <button type="button" class="btn btn-outline btn-sm" data-action="open-login">Log In</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-action="open-signup">Get Started</button>
+                </div>
+                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle menu">
+                    <span></span><span></span><span></span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Page Hero -->
+    <section class="page-hero">
+        <div class="container">
+            <span class="section-tag">Strategic Roadmap</span>
+            <h1>Building the <span class="gradient-text">Future</span> of ReLoop</h1>
+            <p class="page-hero-desc">From MVP to a full circular ecosystem — filter by phase or click any goal below to inspect its milestone details.</p>
+        </div>
+    </section>
+
+    <!-- Timeline -->
+    <section class="section">
+        <div class="container">
+            <div class="roadmap-filters">
+                <button type="button" class="filter-chip active" data-roadmap-year="all">All Phases (Years 1–3)</button>
+                <button type="button" class="filter-chip" data-roadmap-year="1">Year 1: Build &amp; Validate</button>
+                <button type="button" class="filter-chip" data-roadmap-year="2">Year 2: Improve &amp; Expand</button>
+                <button type="button" class="filter-chip" data-roadmap-year="3">Year 3: Circular Ecosystem</button>
+            </div>
+
+            <div class="timeline">
+                <!-- Year 1 -->
+                <div class="timeline-item" data-year="1">
+                    <div class="timeline-marker year-1"></div>
+                    <div class="timeline-content">
+                        <div class="timeline-badge">Year 1</div>
+                        <h2>Build &amp; Validate the Core Product</h2>
+                        <p class="timeline-focus">Strategic Focus: Launch, learn, and establish the foundation. (Click any goal to view milestone status)</p>
+                        <div class="timeline-goals">
+                            <div class="goal-item">
+                                <span class="goal-icon">🚀</span>
+                                <div>
+                                    <h4>Launch the MVP</h4>
+                                    <p>Release the first version of ReLoop with core functions — product listings, rental booking, secure payments, and basic user profiles.</p>
+                                    <span class="goal-detail-tag">✓ Status: Web MVP interactive prototype live • Core flows enabled</span>
+                                </div>
+                            </div>
+                            <div class="goal-item">
+                                <span class="goal-icon">🎓</span>
+                                <div>
+                                    <h4>Focus on College Students</h4>
+                                    <p>Begin with college students as the initial target market — the people who need affordable access to products the most.</p>
+                                    <span class="goal-detail-tag">🎯 Target: Pilot campus launch with student ID verification</span>
+                                </div>
+                            </div>
+                            <div class="goal-item">
+                                <span class="goal-icon">👥</span>
+                                <div>
+                                    <h4>Build the Initial User &amp; Product Base</h4>
+                                    <p>Develop both sides of the marketplace — attract renters who need products and owners who can list them.</p>
+                                    <span class="goal-detail-tag">📊 Target: Balanced campus supply across Cameras, Laptops &amp; Bicycles</span>
+                                </div>
+                            </div>
+                            <div class="goal-item">
+                                <span class="goal-icon">📱</span>
+                                <div>
+                                    <h4>Introduce Digital Product Passports</h4>
+                                    <p>Give every product a QR-based digital identity that records ownership, condition, rental history, and repairs.</p>
+                                    <span class="goal-detail-tag">✓ Status: QR Passport generator &amp; history tracker integrated</span>
+                                </div>
+                            </div>
+                            <div class="goal-item">
+                                <span class="goal-icon">🔄</span>
+                                <div>
+                                    <h4>Enable Rental &amp; Resale</h4>
+                                    <p>Allow users to rent products for specific durations and complete verified resale transactions through the platform.</p>
+                                    <span class="goal-detail-tag">✓ Status: Usage-based rentals &amp; resale checkout active</span>
+                                </div>
+                            </div>
+                            <div class="goal-item">
+                                <span class="goal-icon">⭐</span>
+                                <div>
+                                    <h4>Build Trust Through Ratings &amp; Reviews</h4>
+                                    <p>Use ratings and reviews from completed transactions to strengthen trust between users and products.</p>
+                                    <span class="goal-detail-tag">✓ Status: Post-return rating &amp; review loop enabled</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Year 2 -->
+                <div class="timeline-item" data-year="2">
+                    <div class="timeline-marker year-2"></div>
+                    <div class="timeline-content">
+                        <div class="timeline-badge badge-blue">Year 2</div>
+                        <h2>Improve &amp; Expand the Platform</h2>
+                        <p class="timeline-focus">Strategic Focus: Grow, optimize, and add convenience features.</p>
+                        <div class="timeline-goals">
+                            <div class="goal-item">
+                                <span class="goal-icon">🌍</span>
+                                <div>
+                                    <h4>Expand to More Colleges &amp; Cities</h4>
+                                    <p>Grow beyond the initial student market to more campuses and urban areas.</p>
+                                    <span class="goal-detail-tag">🗺️ Phase 2: Multi-campus onboarding &amp; city clusters</span>
+                                </div>
+                            </div>
+                            <div class="goal-item">
+                                <span class="goal-icon">🤖</span>
+                                <div>
+                                    <h4>AI-Based Price Recommendations</h4>
+                                    <p>Introduce AI-powered suggestions to help owners set optimal rental and resale prices based on market data.</p>
+                                    <span class="goal-detail-tag">⚙️ Phase 2: Dynamic pricing model based on demand &amp; condition</span>
+                                </div>
+                            </div>
+                            <div class="goal-item">
+                                <span class="goal-icon">🚚</span>
+                                <div>
+                                    <h4>Delivery &amp; Pickup Services</h4>
+                                    <p>Add delivery and pickup options to improve convenience for both renters and owners.</p>
+                                    <span class="goal-detail-tag">📦 Phase 2: Campus locker &amp; doorstep pickup logistics</span>
+                                </div>
+                            </div>
+                            <div class="goal-item">
+                                <span class="goal-icon">🔧</span>
+                                <div>
+                                    <h4>Repair Service Partnerships</h4>
+                                    <p>Partner with repair services so products can be maintained and remain useful for longer — extending their lifecycle.</p>
+                                    <span class="goal-detail-tag">🛠️ Phase 2: Repair events logged directly to Digital Product Passports</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Year 3 -->
+                <div class="timeline-item" data-year="3">
+                    <div class="timeline-marker year-3"></div>
+                    <div class="timeline-content">
+                        <div class="timeline-badge badge-purple">Year 3</div>
+                        <h2>Build a Broader Circular Ecosystem</h2>
+                        <p class="timeline-focus">Strategic Focus: Complete the circular loop with end-of-life solutions.</p>
+                        <div class="timeline-goals">
+                            <div class="goal-item">
+                                <span class="goal-icon">♻️</span>
+                                <div>
+                                    <h4>Recycling &amp; E-Waste Collection</h4>
+                                    <p>Create channels for products that are no longer usable to enter recycling or responsible e-waste disposal programs.</p>
+                                    <span class="goal-detail-tag">🌱 Phase 3: End-of-life circular recovery channels</span>
+                                </div>
+                            </div>
+                            <div class="goal-item">
+                                <span class="goal-icon">🛡️</span>
+                                <div>
+                                    <h4>Insurance Integration</h4>
+                                    <p>Add optional insurance coverage for high-value rentals and transactions — protecting both renters and owners.</p>
+                                    <span class="goal-detail-tag">🔐 Phase 3: Embedded damage &amp; theft protection coverage</span>
+                                </div>
+                            </div>
+                            <div class="goal-item">
+                                <span class="goal-icon">🎁</span>
+                                <div>
+                                    <h4>Loyalty Rewards Program</h4>
+                                    <p>Introduce loyalty rewards to encourage continued platform use, repeat rentals, and sustainable behavior.</p>
+                                    <span class="goal-detail-tag">🏆 Phase 3: Green credits &amp; fee discounts for active members</span>
+                                </div>
+                            </div>
+                            <div class="goal-item">
+                                <span class="goal-icon">📈</span>
+                                <div>
+                                    <h4>Continue Scaling</h4>
+                                    <p>Expand the platform to more cities, more product categories, and a broader user base beyond students.</p>
+                                    <span class="goal-detail-tag">🚀 Phase 3: Full city-wide circular marketplace</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Overall Strategic Goal -->
+    <section class="section section-alt">
+        <div class="container">
+            <div class="strategic-goal-card">
+                <div class="sg-icon">🎯</div>
+                <h2>Overall Strategic Goal</h2>
+                <p>ReLoop's overall strategic goal is to <strong>start with a focused college-student marketplace</strong>, validate the rental and resale model, build trust through Digital Product Passports and ratings, and then <strong>expand the platform</strong> to more colleges and cities with additional services such as AI-based pricing, delivery, repair, recycling, insurance, and loyalty rewards.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="section cta-section">
+        <div class="container">
+            <div class="cta-card">
+                <h2>Be Part of the <span class="gradient-text">Journey</span></h2>
+                <p>Join ReLoop from the beginning and help shape the future of circular commerce for students.</p>
+                <div class="cta-buttons">
+                    <button type="button" class="btn btn-white btn-lg" data-action="open-waitlist">Join the Waitlist</button>
+                    <a href="about.html" class="btn btn-outline-white btn-lg">Learn About Us</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div class="footer-brand">
+                    <a href="index.html" class="logo">
+                        <span class="logo-icon">♻️</span>
+                        <span class="logo-text">Re<span class="highlight">Loop</span></span>
+                    </a>
+                    <p>Circular Rental, Resale &amp; Reuse Marketplace.</p>
+                </div>
+                <div class="footer-links">
+                    <h4>Platform</h4>
+                    <ul>
+                        <li><a href="marketplace.html">Marketplace</a></li>
+                        <li><a href="how-it-works.html">How It Works</a></li>
+                        <li><a href="pricing.html">Pricing</a></li>
+                        <li><a href="roadmap.html">Roadmap</a></li>
+                        <li><a href="about.html">About</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4>Categories</h4>
+                    <ul>
+                        <li><a href="marketplace.html?category=Cameras">Cameras</a></li>
+                        <li><a href="marketplace.html?category=Laptops">Laptops</a></li>
+                        <li><a href="marketplace.html?category=Bicycles">Bicycles</a></li>
+                        <li><a href="marketplace.html?category=Accessories">Accessories</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4>Support</h4>
+                    <ul>
+                        <li><a href="#" data-info-modal="help">Help Center</a></li>
+                        <li><a href="#" data-info-modal="safety">Safety</a></li>
+                        <li><a href="#" data-info-modal="terms">Terms</a></li>
+                        <li><a href="#" data-info-modal="privacy">Privacy</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2026 ReLoop. Digital Economy Project — Circular Marketplace.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="js/main.js"></script>
+</body>
+</html>

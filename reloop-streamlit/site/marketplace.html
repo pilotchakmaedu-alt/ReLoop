@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marketplace — ReLoop</title>
+    <script>try{if(localStorage.getItem('reloop_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♻️</text></svg>">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar" id="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="logo">
+                <span class="logo-icon">♻️</span>
+                <span class="logo-text">Re<span class="highlight">Loop</span></span>
+            </a>
+            <ul class="nav-links" id="navLinks">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="marketplace.html" class="active">Marketplace</a></li>
+                <li><a href="how-it-works.html">How It Works</a></li>
+                <li><a href="pricing.html">Pricing</a></li>
+                <li><a href="roadmap.html">Roadmap</a></li>
+                <li><a href="about.html">About</a></li>
+            </ul>
+            <div class="nav-right">
+                <button type="button" class="theme-toggle" id="themeToggle" data-theme-toggle aria-label="Toggle light and dark theme">
+                    <span class="theme-toggle-icon">🌙</span><span>Dark</span>
+                </button>
+                <div class="nav-actions" id="navActions">
+                    <button type="button" class="btn btn-outline btn-sm" data-action="open-login">Log In</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-action="open-signup">Get Started</button>
+                </div>
+                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle menu">
+                    <span></span><span></span><span></span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Page Hero -->
+    <section class="page-hero">
+        <div class="container">
+            <span class="section-tag">Campus Circular Exchange</span>
+            <h1>ReLoop <span class="gradient-text">Marketplace</span></h1>
+            <p class="page-hero-desc">Rent gear for projects, buy verified pre-owned essentials, or list your underused items with QR Digital Product Passports.</p>
+        </div>
+    </section>
+
+    <!-- Marketplace Content -->
+    <section class="section">
+        <div class="container">
+            <div class="mp-stats-bar">
+                <div class="mp-stat-card">
+                    <div class="mp-stat-val" id="statTotalListings">8</div>
+                    <div class="mp-stat-lbl">Active Listings</div>
+                </div>
+                <div class="mp-stat-card">
+                    <div class="mp-stat-val" id="statVerifiedPassports">6</div>
+                    <div class="mp-stat-lbl">Verified Passports</div>
+                </div>
+                <div class="mp-stat-card">
+                    <div class="mp-stat-val" id="statCompletedRentals">66</div>
+                    <div class="mp-stat-lbl">Circular Rentals</div>
+                </div>
+                <div class="mp-stat-card">
+                    <div class="mp-stat-val" id="statAvgRating">4.8 ★</div>
+                    <div class="mp-stat-lbl">Community Rating</div>
+                </div>
+            </div>
+
+            <div class="marketplace-toolbar">
+                <div class="mp-search-wrap">
+                    <span>🔍</span>
+                    <input type="text" id="mpSearchInput" placeholder="Search cameras, laptops, bikes, or Passport ID...">
+                </div>
+                <div class="mp-filters-row">
+                    <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.86rem;font-weight:600;cursor:pointer;">
+                        <input type="checkbox" id="mpVerifiedOnly" style="accent-color:var(--primary)">
+                        <span>Verified Only</span>
+                    </label>
+                    <select id="mpModeSelect" class="mp-select" aria-label="Filter by transaction mode">
+                        <option value="all">Rent &amp; Resale</option>
+                        <option value="rent">For Rent Only</option>
+                        <option value="resale">For Resale</option>
+                    </select>
+                    <select id="mpSortSelect" class="mp-select" aria-label="Sort listings">
+                        <option value="featured">Sort: Featured</option>
+                        <option value="price-asc">Price: Low to High</option>
+                        <option value="rating">Top Rated</option>
+                    </select>
+                    <button type="button" class="btn btn-primary btn-sm" data-action="open-list-item">+ List Product</button>
+                </div>
+            </div>
+
+            <div class="mp-category-tabs">
+                <div class="mp-tab-group">
+                    <button type="button" class="filter-chip active" data-mp-category="All">All Items</button>
+                    <button type="button" class="filter-chip" data-mp-category="Cameras">📷 Cameras</button>
+                    <button type="button" class="filter-chip" data-mp-category="Laptops">💻 Laptops</button>
+                    <button type="button" class="filter-chip" data-mp-category="Bicycles">🚲 Bicycles</button>
+                    <button type="button" class="filter-chip" data-mp-category="Accessories">🎧 Accessories</button>
+                </div>
+                <span class="mp-results-meta" id="mpResultsCount">Loading listings...</span>
+            </div>
+
+            <div class="marketplace-grid" id="marketplaceGrid"></div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div class="footer-brand">
+                    <a href="index.html" class="logo">
+                        <span class="logo-icon">♻️</span>
+                        <span class="logo-text">Re<span class="highlight">Loop</span></span>
+                    </a>
+                    <p>Circular Rental, Resale &amp; Reuse Marketplace.</p>
+                </div>
+                <div class="footer-links">
+                    <h4>Platform</h4>
+                    <ul>
+                        <li><a href="marketplace.html">Marketplace</a></li>
+                        <li><a href="how-it-works.html">How It Works</a></li>
+                        <li><a href="pricing.html">Pricing</a></li>
+                        <li><a href="roadmap.html">Roadmap</a></li>
+                        <li><a href="about.html">About</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4>Categories</h4>
+                    <ul>
+                        <li><a href="marketplace.html?category=Cameras">Cameras</a></li>
+                        <li><a href="marketplace.html?category=Laptops">Laptops</a></li>
+                        <li><a href="marketplace.html?category=Bicycles">Bicycles</a></li>
+                        <li><a href="marketplace.html?category=Accessories">Accessories</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4>Support</h4>
+                    <ul>
+                        <li><a href="#" data-info-modal="help">Help Center</a></li>
+                        <li><a href="#" data-info-modal="safety">Safety</a></li>
+                        <li><a href="#" data-info-modal="terms">Terms</a></li>
+                        <li><a href="#" data-info-modal="privacy">Privacy</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2026 ReLoop. Digital Economy Project — Circular Marketplace.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="js/main.js"></script>
+</body>
+</html>
