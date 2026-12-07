@@ -666,6 +666,7 @@
                     if (typeof window._refreshMarketplace === 'function') window._refreshMarketplace();
                     if (typeof window._refreshPhone === 'function') window._refreshPhone();
                     if (typeof window._refreshPassportExplorer === 'function') window._refreshPassportExplorer();
+                    if (typeof window._refreshChain === 'function') window._refreshChain();
                 })();
             }
         };
@@ -1634,6 +1635,260 @@
     }
 
     // ===== Digital Product Passport Modal =====
+    // ===== Blockchain trust layer: hash-chained passport ledger =====
+    // Each passport's history becomes a list of blocks. A block's hash covers its own content AND
+    // the previous block's hash, so editing any past record breaks every block after it.
+    // Hashing is real SHA-256 (synchronous, no network). Head hashes are what a public-chain
+    // registry contract would store (see /blockchain).
+    function sha256Hex(input) {
+        const K = new Uint32Array([
+            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+            0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+            0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+            0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+        ]);
+        const data = new TextEncoder().encode(String(input));
+        const len = data.length;
+        const total = ((len + 9 + 63) >> 6) << 6;
+        const buf = new Uint8Array(total);
+        buf.set(data);
+        buf[len] = 0x80;
+        const dv = new DataView(buf.buffer);
+        dv.setUint32(total - 8, Math.floor(len / 0x20000000));
+        dv.setUint32(total - 4, (len << 3) >>> 0);
+        const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+        let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a,
+            h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+        const w = new Uint32Array(64);
+        for (let off = 0; off < total; off += 64) {
+            for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4);
+            for (let i = 16; i < 64; i++) {
+                const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+                const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+                w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+            }
+            let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+            for (let i = 0; i < 64; i++) {
+                const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+                const ch = (e & f) ^ (~e & g);
+                const t1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+                const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+                const maj = (a & b) ^ (a & c) ^ (b & c);
+                const t2 = (S0 + maj) >>> 0;
+                h = g; g = f; f = e; e = (d + t1) >>> 0;
+                d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+            }
+            h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+            h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+        }
+        return [h0, h1, h2, h3, h4, h5, h6, h7].map(x => x.toString(16).padStart(8, '0')).join('');
+    }
+
+    const Chain = (() => {
+        const ZERO = '0'.repeat(64);
+        // Stable JSON (sorted keys) so the same data always hashes the same.
+        const canon = (v) => Array.isArray(v)
+            ? '[' + v.map(canon).join(',') + ']'
+            : (v && typeof v === 'object')
+                ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
+                : JSON.stringify(v);
+        const hashBlock = (b, prev) => sha256Hex([b.index, b.type, b.date, canon(b.data), prev].join('|'));
+        const short = (h) => '0x' + h.slice(0, 6) + '\u2026' + h.slice(-4);
+
+        function build(product) {
+            const events = [{
+                type: 'PASSPORT_CREATED', date: product.listedSince || '\u2014',
+                data: {
+                    passportId: product.passportId, name: product.name, category: product.category,
+                    owner: product.ownerName, condition: product.condition
+                }
+            }];
+            if (product.lastService) events.push({ type: 'SERVICE_RECORDED', date: '\u2014', data: { note: product.lastService } });
+            if (product.verified) events.push({ type: 'VERIFIED', date: '\u2014', data: { status: 'Enhanced verification passed' } });
+            if (Number(product.rentalsCount) > 0) events.push({ type: 'RENTALS_COMPLETED', date: '\u2014', data: { completedRentals: Number(product.rentalsCount) } });
+            // reviews are stored newest-first; the ledger is oldest-first
+            (product.reviews || []).slice().reverse().forEach(r => events.push({
+                type: 'REVIEW_ADDED', date: r.date || '\u2014', data: { reviewer: r.user, rating: Number(r.rating), comment: r.text }
+            }));
+            let prev = ZERO;
+            const blocks = events.map((e, i) => {
+                const b = { index: i, type: e.type, date: e.date, data: e.data, prevHash: prev };
+                b.hash = hashBlock(b, prev);
+                prev = b.hash;
+                return b;
+            });
+            return { blocks, head: prev, count: blocks.length };
+        }
+
+        function badge(product) {
+            const l = build(product);
+            return `\u2713 ${l.count} blocks \u00B7 ${short(l.head)} ` +
+                `<a class="chain-link" href="blockchain.html?passport=${encodeURIComponent(product.passportId)}">View ledger</a>`;
+        }
+        return { ZERO, canon, hashBlock, build, badge, short };
+    })();
+    window.ReLoopChain = { sha256Hex, build: Chain.build, canon: Chain.canon };   // handy for developers and tests
+
+    // ===== On-chain anchoring: wallet + public chain (ReLoopPassportRegistry) =====
+    // Configured by the host (window.RELOOP_CONFIG.chain). Without it the site stays off-chain.
+    // No SDK: plain EIP-1193 wallet requests + JSON-RPC. The wallet signs; this page never sees keys.
+    const CHAIN_CFG = (() => {
+        const c = window.RELOOP_CONFIG && window.RELOOP_CONFIG.chain;
+        if (!c || !/^0x[0-9a-fA-F]{40}$/.test(String(c.contractAddress || ''))) return null;
+        const id = Number(c.chainId);
+        if (!Number.isInteger(id) || id <= 0) return null;
+        return {
+            chainId: id, name: String(c.name || ('Chain ' + id)), contractAddress: String(c.contractAddress),
+            rpcUrl: /^https:\/\//.test(String(c.rpcUrl || '')) || /^http:\/\/(localhost|127\.0\.0\.1)/.test(String(c.rpcUrl || '')) ? String(c.rpcUrl) : '',
+            explorerUrl: /^https:\/\//.test(String(c.explorerUrl || '')) ? String(c.explorerUrl).replace(/\/+$/, '') : '',
+            currency: c.currency && c.currency.symbol ? c.currency : { name: 'Ether', symbol: 'ETH', decimals: 18 }
+        };
+    })();
+
+    const Onchain = (() => {
+        // 4-byte selectors = first 4 bytes of keccak256(signature); generated and verified offline.
+        const SEL = { anchor: 'b9f72e4e', verify: '62e9aeba', latest: '95305680' };
+        const ERR_TEXT = {
+            'd46c4215': 'This wallet is not authorized to anchor hashes. Only the registry owner (or addresses it approves) can.',
+            '30cd7471': 'Only the registry owner can do that.',
+            'b75d60ed': 'That Passport ID is not valid for the registry.',
+            '0af806e0': 'The head hash is not valid.',
+            '1e8b6f5e': 'This passport already has an equal or newer anchor on-chain.'
+        };
+        const word = (n) => BigInt(n).toString(16).padStart(64, '0');
+        const toHex = (str) => Array.from(new TextEncoder().encode(str)).map(b => b.toString(16).padStart(2, '0')).join('');
+        const dyn = (str) => {   // ABI dynamic bytes/string tail: length word + data right-padded to 32 bytes
+            const h = toHex(str);
+            return word(h.length / 2) + h.padEnd(Math.ceil(h.length / 64) * 64, '0');
+        };
+        const head32 = (h) => {
+            if (!/^[0-9a-fA-F]{64}$/.test(String(h))) throw new Error('Head hash must be 32 bytes of hex.');
+            return String(h).toLowerCase();
+        };
+        const encodeAnchor = (id, head, count) => '0x' + SEL.anchor + word(96) + head32(head) + word(count) + dyn(id);
+        const encodeVerify = (id, head) => '0x' + SEL.verify + word(64) + head32(head) + dyn(id);
+        const encodeLatest = (id) => '0x' + SEL.latest + word(32) + dyn(id);
+        const decodeBool = (r) => !!r && BigInt(r) !== 0n;
+        function decodeLatest(r) {
+            const h = String(r || '0x').slice(2);
+            if (h.length < 256) throw new Error('Unexpected response from the contract. Is the contract address correct for this network?');
+            const w = (i) => h.slice(i * 64, i * 64 + 64);
+            return {
+                headHash: w(0), blockCount: Number(BigInt('0x' + w(1))),
+                timestamp: Number(BigInt('0x' + w(2))), anchoredBy: '0x' + w(3).slice(24)
+            };
+        }
+
+        const wallet = () => {
+            try { return window.ethereum || (window.parent && window.parent !== window ? window.parent.ethereum : null) || null; }
+            catch { return null; }
+        };
+        const chainHex = () => CHAIN_CFG ? '0x' + CHAIN_CFG.chainId.toString(16) : '0x0';
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        async function jsonRpc(url, method, params) {
+            let res;
+            try {
+                res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params }) });
+            } catch { throw new Error('Could not reach the blockchain RPC. Check your connection.'); }
+            const j = await res.json();
+            if (j.error) throw Object.assign(new Error(j.error.message || 'RPC error'), { code: j.error.code, data: j.error.data });
+            return j.result;
+        }
+
+        async function ensureChain(w) {
+            const cur = await w.request({ method: 'eth_chainId' });
+            if (parseInt(cur, 16) === CHAIN_CFG.chainId) return;
+            try {
+                await w.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: chainHex() }] });
+            } catch (e) {
+                const unknown = e && (e.code === 4902 || /unrecognized chain|not been added|unknown chain/i.test(String(e.message || '')));
+                if (!unknown) throw e;
+                if (!CHAIN_CFG.rpcUrl) throw new Error('Your wallet does not have ' + CHAIN_CFG.name + ' and no RPC URL is configured to add it.');
+                await w.request({ method: 'wallet_addEthereumChain', params: [{
+                    chainId: chainHex(), chainName: CHAIN_CFG.name, nativeCurrency: CHAIN_CFG.currency,
+                    rpcUrls: [CHAIN_CFG.rpcUrl], blockExplorerUrls: CHAIN_CFG.explorerUrl ? [CHAIN_CFG.explorerUrl] : undefined
+                }] });
+            }
+            const after = await w.request({ method: 'eth_chainId' });
+            if (parseInt(after, 16) !== CHAIN_CFG.chainId) throw new Error('Please switch your wallet to ' + CHAIN_CFG.name + '.');
+        }
+
+        // Reads go to the public RPC when configured (works without a wallet), else through the wallet.
+        async function read(method, params) {
+            if (CHAIN_CFG.rpcUrl) return jsonRpc(CHAIN_CFG.rpcUrl, method, params);
+            const w = wallet();
+            if (!w) throw new Error('No RPC URL is configured and no wallet was found, so the chain cannot be read.');
+            await ensureChain(w);
+            return w.request({ method, params });
+        }
+        const call = (data) => read('eth_call', [{ to: CHAIN_CFG.contractAddress, data }, 'latest']);
+
+        function bindWalletEvents(w) {
+            if (window.__rlWalletBound || !w || typeof w.on !== 'function') return;
+            window.__rlWalletBound = true;
+            const ping = () => { if (typeof window.__rlWalletPing === 'function') window.__rlWalletPing(); };
+            w.on('accountsChanged', (a) => { window.__rlAccount = a && a[0] ? a[0] : null; ping(); });
+            w.on('chainChanged', ping);
+        }
+
+        async function connect() {
+            const w = wallet();
+            if (!w) throw new Error('No wallet found. Install MetaMask (or another browser wallet) and reload this page.');
+            const accounts = await w.request({ method: 'eth_requestAccounts' });
+            if (!accounts || !accounts.length) throw new Error('No wallet account was selected.');
+            window.__rlAccount = accounts[0];
+            await ensureChain(w);
+            bindWalletEvents(w);
+            return accounts[0];
+        }
+
+        async function anchor(passportId, headHash, blockCount) {
+            const w = wallet();
+            if (!w || !window.__rlAccount) throw new Error('Connect your wallet first.');
+            await ensureChain(w);
+            return w.request({ method: 'eth_sendTransaction', params: [{
+                from: window.__rlAccount, to: CHAIN_CFG.contractAddress, data: encodeAnchor(passportId, headHash, blockCount)
+            }] });
+        }
+
+        async function waitReceipt(txHash) {
+            for (let i = 0; i < 90; i++) {
+                const r = await read('eth_getTransactionReceipt', [txHash]);
+                if (r) return r;
+                await sleep(2000);
+            }
+            throw new Error('Timed out waiting for confirmation. Check the transaction on the block explorer.');
+        }
+
+        async function check(passportId, headHash) {
+            const [v, l] = await Promise.all([call(encodeVerify(passportId, headHash)), call(encodeLatest(passportId))]);
+            const latest = decodeLatest(l);
+            return { anchored: decodeBool(v), latest: /[1-9a-f]/i.test(latest.headHash) ? latest : null };
+        }
+
+        function friendly(e) {
+            let raw = '';
+            try { raw = JSON.stringify(e, Object.getOwnPropertyNames(e || {})).toLowerCase(); } catch { raw = String(e).toLowerCase(); }
+            if (e && (e.code === 4001 || e.code === 'ACTION_REJECTED' || /user rejected|user denied|rejected the request/.test(raw))) {
+                return 'You rejected the request in your wallet.';
+            }
+            for (const sel of Object.keys(ERR_TEXT)) if (raw.includes(sel)) return ERR_TEXT[sel];
+            return (e && e.message) ? e.message : 'Something went wrong.';
+        }
+
+        const txUrl = (h) => CHAIN_CFG && CHAIN_CFG.explorerUrl ? CHAIN_CFG.explorerUrl + '/tx/' + h : '';
+        const addrUrl = (a) => CHAIN_CFG && CHAIN_CFG.explorerUrl ? CHAIN_CFG.explorerUrl + '/address/' + a : '';
+        return { enabled: !!CHAIN_CFG, cfg: CHAIN_CFG, wallet, connect, anchor, waitReceipt, check, friendly, txUrl, addrUrl,
+                 abi: { encodeAnchor, encodeVerify, encodeLatest, decodeLatest, decodeBool } };
+    })();
+    window.ReLoopChain.onchain = Onchain;
+
     function openPassportModal(productId) {
         const product = Store.getProducts().find(p => p.id === productId);
         if (!product) return;
@@ -1669,6 +1924,7 @@
                     <div class="passport-row"><span class="passport-label">🛠️ Maintenance Log</span><span class="passport-value">${escapeHTML(product.lastService)}</span></div>
                     <div class="passport-row"><span class="passport-label">📊 Condition</span><span class="passport-value condition-good">${escapeHTML(product.condition)}</span></div>
                     <div class="passport-row"><span class="passport-label">🛡️ Passport Status</span><span class="passport-value condition-good">${product.verified ? '✓ Verified Authentic' : 'Standard Passport'}</span></div>
+                    <div class="passport-row"><span class="passport-label">⛓️ Blockchain Ledger</span><span class="passport-value condition-good">${Chain.badge(product)}</span></div>
                 </div>
             </div>
             <h4 style="margin-bottom:10px">⭐ Verified Renter Reviews (${product.reviewsCount})</h4>
@@ -2270,6 +2526,7 @@
                     <div class="passport-row"><span class="passport-label">🛠️ Last Service</span><span class="passport-value">${escapeHTML(p.lastService)}</span></div>
                     <div class="passport-row"><span class="passport-label">📊 Condition</span><span class="passport-value condition-good">${escapeHTML(p.condition)}</span></div>
                     <div class="passport-row"><span class="passport-label">🛡️ Verified</span><span class="passport-value condition-good">${p.verified ? '✓ Verified Product' : 'Standard Passport'}</span></div>
+                    <div class="passport-row"><span class="passport-label">⛓️ Blockchain Ledger</span><span class="passport-value condition-good">${Chain.badge(p)}</span></div>
                 </div>
                 <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
                     <button type="button" class="btn btn-primary btn-sm" data-open-product="${p.id}">Book / Buy Item</button>
@@ -2304,6 +2561,260 @@
             });
         }
         window._refreshPassportExplorer = () => { populateSelect(); renderExplorer(); };
+    }
+
+    // ===== Blockchain page: hash playground + ledger explorer =====
+    function initBlockchainPage() {
+        const hashIn = document.getElementById('hashInput');
+        const hashOut = document.getElementById('hashOutput');
+        if (hashIn && hashOut) {
+            const update = () => { hashOut.textContent = sha256Hex(hashIn.value); };
+            hashIn.addEventListener('input', update);
+            update();
+        }
+
+        const selectEl = document.getElementById('chainSelect');
+        const listEl = document.getElementById('chainBlocks');
+        const sumEl = document.getElementById('chainSummary');
+        const statusEl = document.getElementById('chainStatus');
+        const verifyBtn = document.getElementById('chainVerifyBtn');
+        const resetBtn = document.getElementById('chainResetBtn');
+        const tamperBtn = document.getElementById('chainTamperBtn');
+        const tamperSel = document.getElementById('chainTamperIndex');
+        if (!selectEl || !listEl || !sumEl || !statusEl) return;
+
+        let stored = null, working = null, results = [], edited = null, busy = false;
+        const oc = {
+            panel: document.getElementById('chainOnchain'), pill: document.getElementById('ocPill'),
+            info: document.getElementById('ocInfo'), result: document.getElementById('ocResult'),
+            connect: document.getElementById('ocConnectBtn'), anchor: document.getElementById('ocAnchorBtn'),
+            check: document.getElementById('ocCheckBtn')
+        };
+        let ocBusy = false;
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const params = new URLSearchParams(typeof window.__RL_QS === 'string' ? window.__RL_QS : window.location.search);
+
+        function setStatus(kind, text) {
+            statusEl.className = 'chain-status chain-status-' + kind;
+            statusEl.textContent = text;
+        }
+        function setBusy(v) {
+            busy = v;
+            [verifyBtn, resetBtn, tamperBtn, selectEl, tamperSel].forEach(el => { if (el) el.disabled = v; });
+        }
+        function currentProduct() {
+            const products = Store.getProducts();
+            return products.find(x => x.id === selectEl.value) || products[0];
+        }
+        function populate(wantedId) {
+            const products = Store.getProducts();
+            const keep = wantedId || selectEl.value;
+            selectEl.innerHTML = products.map(x => `<option value="${escapeHTML(x.id)}">${x.emoji} ${escapeHTML(x.name)} (${escapeHTML(x.passportId)})</option>`).join('');
+            if (keep && products.some(x => x.id === keep)) selectEl.value = keep;
+        }
+
+        function render() {
+            if (!stored) { sumEl.innerHTML = ''; listEl.innerHTML = '<p class="dash-item-sub">No passports available yet.</p>'; return; }
+            const prod = currentProduct();
+            sumEl.innerHTML = `
+                <div class="chain-stat"><span>Passport</span><strong>${prod.emoji} ${escapeHTML(prod.name)}</strong><br><code>${escapeHTML(prod.passportId)}</code></div>
+                <div class="chain-stat"><span>Blocks</span><strong>${stored.count}</strong></div>
+                <div class="chain-stat"><span>Head hash (anchor payload)</span><code id="chainHead">${stored.head}</code></div>
+                <div class="chain-stat"><span>Network</span>${Onchain.enabled
+                    ? `<strong>${escapeHTML(Onchain.cfg.name)}</strong> <span class="chain-pill chain-pill-live">anchoring enabled</span>`
+                    : `<strong>ReLoop prototype ledger</strong> <span class="chain-pill">off-chain</span>`}</div>`;
+            listEl.innerHTML = working.map((b, i) => {
+                const r = results[i];
+                const state = r ? (r.ok ? 'ok' : 'bad') : 'idle';
+                const mark = r ? (r.ok ? '\u2713 Verified' : '\u2717 Hash mismatch') : 'Not verified yet';
+                const rows = Object.keys(b.data).map(k => {
+                    const isEdited = edited && edited.index === i && edited.key === k;
+                    return `<div><b>${escapeHTML(k)}</b><span class="${isEdited ? 'chain-edited' : ''}">${escapeHTML(String(b.data[k]))}</span></div>`;
+                }).join('');
+                const recomputed = r && !r.ok
+                    ? `<div><label>Recomputed</label><code class="chain-bad-hash">${r.recomputed}</code></div>` : '';
+                return `
+                <article class="chain-block" data-state="${state}" data-index="${i}">
+                    <div class="chain-block-head">
+                        <span class="chain-idx">#${b.index}</span>
+                        <span class="chain-type">${escapeHTML(b.type)}</span>
+                        <span class="chain-date">${escapeHTML(b.date)}</span>
+                        <span class="chain-state">${mark}</span>
+                    </div>
+                    <div class="chain-data">${rows}</div>
+                    <div class="chain-hashes">
+                        <div><label>Prev hash</label><code>${stored.blocks[i].prevHash}</code></div>
+                        <div><label>Block hash</label><code>${stored.blocks[i].hash}</code></div>
+                        ${recomputed}
+                    </div>
+                </article>`;
+            }).join('');
+            tamperSel.innerHTML = working.map((b, i) => `<option value="${i}">Block #${i} \u00B7 ${escapeHTML(b.type)}</option>`).join('');
+            if (edited) tamperSel.value = String(edited.index);
+        }
+
+        function load() {
+            const prod = currentProduct();
+            if (!prod) { stored = null; working = null; render(); setStatus('info', 'No passports available yet.'); return; }
+            stored = Chain.build(prod);
+            working = stored.blocks.map(b => ({ ...b, data: { ...b.data } }));
+            results = []; edited = null;
+            render();
+            if (oc.result) oc.result.hidden = true;
+            ocRender();
+            setStatus('info', `Ledger built from ${prod.name}'s passport: ${stored.count} blocks. Click "Verify chain" to check every hash.`);
+        }
+
+        async function verify() {
+            if (busy || !stored) return;
+            setBusy(true);
+            results = [];
+            let prev = Chain.ZERO, firstBad = -1;
+            setStatus('info', 'Verifying\u2026 recomputing each block from its content and the previous hash.');
+            for (let i = 0; i < working.length; i++) {
+                const h = Chain.hashBlock(working[i], prev);
+                const ok = h === stored.blocks[i].hash;
+                results[i] = { ok, recomputed: h };
+                if (!ok && firstBad < 0) firstBad = i;
+                prev = h;
+                render();
+                await sleep(120);
+            }
+            setBusy(false);
+            render();
+            if (firstBad < 0) {
+                setStatus('ok', `\u2705 Chain intact: all ${working.length} blocks verified. The head hash matches the anchored value.`);
+            } else {
+                const broken = working.length - firstBad;
+                setStatus('bad', `\u274C Tampering detected at block #${firstBad}. ${broken} block${broken > 1 ? 's' : ''} no longer match their hashes (the change cascades forward).`);
+                const badEl = listEl.querySelector('.chain-block[data-state="bad"]');
+                if (badEl && badEl.scrollIntoView) badEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        function tamper() {
+            if (busy || !working) return;
+            const i = Number(tamperSel.value) || 0;
+            const b = working[i];
+            if (!b) return;
+            const key = Object.keys(b.data)[0];
+            const from = b.data[key];
+            let to;
+            if (key === 'rating') to = Number(from) >= 3 ? 1 : 5;
+            else if (typeof from === 'number') to = from + 10;
+            else to = 'EDITED';
+            b.data[key] = to;
+            edited = { index: i, key, from, to };
+            results = [];
+            render();
+            setStatus('info', `Block #${i}: "${key}" changed from ${JSON.stringify(from)} to ${JSON.stringify(to)}. Now click "Verify chain".`);
+        }
+
+
+        // ----- on-chain panel -----
+        function ocShow(kind, html) {
+            if (!oc.result) return;
+            oc.result.hidden = false;
+            oc.result.className = 'chain-status chain-status-' + kind;
+            oc.result.innerHTML = html;
+        }
+        const shortAddr = (a) => a ? a.slice(0, 6) + '\u2026' + a.slice(-4) : '';
+        const link = (url, text) => url
+            ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(text)}</a>` : escapeHTML(text);
+        function ocRender() {
+            if (!oc.panel) return;
+            if (!Onchain.enabled) {
+                oc.pill.textContent = 'Not configured';
+                oc.info.innerHTML = 'On-chain anchoring is not switched on for this site yet. Deploy the registry contract, then add its address and network to the site settings (see <code>blockchain/README.md</code>). Until then the ledger above runs off-chain as a demonstration.';
+                [oc.connect, oc.anchor, oc.check].forEach(b => { if (b) b.hidden = true; });
+                return;
+            }
+            const cfg = Onchain.cfg, acct = window.__rlAccount;
+            oc.pill.textContent = cfg.name;
+            oc.pill.className = 'chain-pill chain-pill-live';
+            oc.info.innerHTML = `Registry contract: ${link(Onchain.addrUrl(cfg.contractAddress), shortAddr(cfg.contractAddress))} on ${escapeHTML(cfg.name)} (chain ${cfg.chainId}). ` +
+                `Wallet: ${acct ? '<strong>' + escapeHTML(shortAddr(acct)) + '</strong> connected' : 'not connected'}. ` +
+                `Anyone can check without a wallet; anchoring needs a wallet the registry owner has approved.`;
+            oc.connect.textContent = acct ? '\u2713 Wallet connected' : '\uD83E\uDD8A Connect wallet';
+            oc.connect.disabled = ocBusy || !!acct;
+            oc.anchor.disabled = ocBusy || !stored;
+            oc.check.disabled = ocBusy || !stored;
+        }
+        function ocBusySet(v) { ocBusy = v; ocRender(); }
+        function ocIds() { const prod = currentProduct(); return { id: prod.passportId, head: stored.head, count: stored.count }; }
+
+        async function ocCheck(quiet) {
+            const { id, head } = ocIds();
+            const r = await Onchain.check(id, head);
+            if (r.anchored && r.latest && r.latest.headHash === head) {
+                ocShow('ok', `\u2705 Anchored on-chain. This exact head hash was recorded on ${new Date(r.latest.timestamp * 1000).toLocaleString()} (${r.latest.blockCount} blocks) by ${escapeHTML(shortAddr(r.latest.anchoredBy))}.`);
+            } else if (r.anchored) {
+                ocShow('ok', `\u2705 This head hash is anchored on-chain (an earlier anchor). A newer anchor exists.`);
+            } else if (r.latest) {
+                ocShow('bad', `\u26A0\uFE0F The ledger has changed since it was last anchored. On-chain: ${Chain.short(r.latest.headHash)} (${r.latest.blockCount} blocks). Now: ${Chain.short(head)} (${stored.count} blocks). Anchor again to record the new state.`);
+            } else if (!quiet) {
+                ocShow('info', '\u2139\uFE0F Not anchored yet. Nothing has been recorded on-chain for this passport.');
+            }
+            return r;
+        }
+
+        async function onOcCheck() {
+            if (ocBusy || !stored) return;
+            ocBusySet(true);
+            ocShow('info', 'Reading the blockchain\u2026');
+            try { await ocCheck(false); } catch (e) { ocShow('bad', '\u274C ' + escapeHTML(Onchain.friendly(e))); }
+            ocBusySet(false);
+        }
+        async function onOcConnect() {
+            if (ocBusy) return;
+            ocBusySet(true);
+            try { await Onchain.connect(); ocShow('ok', '\u2705 Wallet connected on ' + escapeHTML(Onchain.cfg.name) + '.'); }
+            catch (e) { ocShow('bad', '\u274C ' + escapeHTML(Onchain.friendly(e))); }
+            ocBusySet(false);
+        }
+        async function onOcAnchor() {
+            if (ocBusy || !stored) return;
+            ocBusySet(true);
+            try {
+                const { id, head, count } = ocIds();
+                ocShow('info', 'Checking what is already on-chain\u2026');
+                const cur = await Onchain.check(id, head);
+                if (cur.anchored && cur.latest && cur.latest.headHash === head) {
+                    await ocCheck(false);
+                    ocShow('ok', '\u2705 Already anchored: this exact head hash is already recorded on-chain. Nothing to send.');
+                    return;
+                }
+                if (!window.__rlAccount) await Onchain.connect();
+                ocRender();
+                ocShow('info', '\uD83E\uDD8A Confirm the transaction in your wallet\u2026');
+                const tx = await Onchain.anchor(id, head, count);
+                ocShow('info', `Transaction sent: ${link(Onchain.txUrl(tx), shortAddr(tx))}. Waiting for confirmation\u2026`);
+                const receipt = await Onchain.waitReceipt(tx);
+                if (receipt.status === '0x1' || receipt.status === 1) {
+                    await ocCheck(true);
+                    ocShow('ok', `\u2705 Confirmed. ${link(Onchain.txUrl(tx), 'View transaction')}. The head hash is now recorded on ${escapeHTML(Onchain.cfg.name)}.`);
+                } else {
+                    ocShow('bad', `\u274C The transaction failed on-chain. ${link(Onchain.txUrl(tx), 'View transaction')}`);
+                }
+            } catch (e) {
+                ocShow('bad', '\u274C ' + escapeHTML(Onchain.friendly(e)));
+            }
+            ocBusySet(false);
+        }
+        if (oc.panel) {
+            if (oc.connect) oc.connect.addEventListener('click', onOcConnect);
+            if (oc.anchor) oc.anchor.addEventListener('click', onOcAnchor);
+            if (oc.check) oc.check.addEventListener('click', onOcCheck);
+            window.__rlWalletPing = ocRender;
+        }
+
+        populate(params.get('passport') ? (Store.getProducts().find(x => x.passportId === params.get('passport')) || {}).id : null);
+        load();
+        selectEl.addEventListener('change', load);
+        verifyBtn.addEventListener('click', verify);
+        resetBtn.addEventListener('click', load);
+        tamperBtn.addEventListener('click', tamper);
+        window._refreshChain = () => { if (busy) return; populate(); load(); };
     }
 
     // ===== Pricing Page: Interactive Calculator & Tier Actions =====
@@ -2567,6 +3078,7 @@
         if (typeof window._refreshMarketplace === 'function') window._refreshMarketplace();
         if (typeof window._refreshPhone === 'function') window._refreshPhone();
         if (typeof window._refreshPassportExplorer === 'function') window._refreshPassportExplorer();
+        if (typeof window._refreshChain === 'function') window._refreshChain();
     }
 
     // ===== Boot =====
@@ -2578,6 +3090,7 @@
         initMarketplaceSection();
         initTransactionSimulator();
         initHowItWorksPage();
+        initBlockchainPage();
         initPricingPage();
         initRoadmapPage();
         initAboutCostEstimator();

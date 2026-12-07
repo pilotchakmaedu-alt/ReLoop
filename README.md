@@ -46,12 +46,21 @@ browser console. Waitlist/contact tables are write-only from the website.
 - Add spam protection (CAPTCHA/rate limits) to the public waitlist and contact forms.
 - Turn on email confirmation and password-reset emails (Supabase Auth) with your own domain.
 
+## Blockchain trust layer
+The site has a **Blockchain** page: a hash-chained ledger for every Digital Product Passport with a live
+verifier and tamper test, an on-chain panel (connect a wallet, anchor a head hash, check it against the
+chain), a ledger row in each passport, and two roadmap items. It uses real SHA-256 and works in both local
+and Supabase modes. It is **off-chain until you deploy** `blockchain/ReLoopPassportRegistry.sol` and add a
+`[blockchain]` section to your secrets; the contract has **not been compiled or deployed yet**, and the wallet
+flow has only been tested against a simulated chain. See `blockchain/README.md`.
+
 ## Layout
 ```
 app.py              Streamlit entry point (the website)
 pages/admin.py      Password-protected admin dashboard (/admin)
 sql/schema.sql      Database tables, security rules, server-side functions
 sql/seed.sql        The 8 demo listings
+blockchain/         Registry smart contract + deploy guide (not yet deployed)
 .streamlit/secrets.toml.example
 reloop_bundle.py    Bundles ./site into one document + in-frame page router
 site/               Your original website (HTML / CSS / JS) - edit these as before

@@ -7,16 +7,26 @@
 (() => {
     'use strict';
 
+    // ===== Optional Supabase backend =====
+    // The host page (the Streamlit app) sets window.RELOOP_CONFIG = { supabaseUrl, anonKey }.
+    // Without it the site runs exactly as before, entirely in this browser's localStorage.
+    const CFG = (typeof window.RELOOP_CONFIG === 'object' && window.RELOOP_CONFIG &&
+                 window.RELOOP_CONFIG.supabaseUrl && window.RELOOP_CONFIG.anonKey) ? window.RELOOP_CONFIG : null;
+    const BACKEND = !!CFG;
+    const SFX = BACKEND ? '_sb' : '';   // separate cache keys so old local demo data never mixes in
+
     // ===== Storage Keys =====
     const KEYS = {
         THEME: 'reloop_theme',
-        USERS: 'reloop_users_v1',
-        CURRENT_USER: 'reloop_current_user_v1',
-        PRODUCTS: 'reloop_products_v1',
-        BOOKINGS: 'reloop_bookings_v1',
+        USERS: 'reloop_users_v1' + SFX,
+        CURRENT_USER: 'reloop_current_user_v1' + SFX,
+        PRODUCTS: 'reloop_products_v1' + SFX,
+        BOOKINGS: 'reloop_bookings_v1' + SFX,
         WAITLIST: 'reloop_waitlist_v1',
         CONTACTS: 'reloop_contacts_v1',
-        PROBES: 'reloop_storage_probes_v1'
+        PROBES: 'reloop_storage_probes_v1',
+        SESSION: 'reloop_sb_session',
+        WL_COUNT: 'reloop_wl_count'
     };
 
     // ===== Default Seed Data (Aligned with ReLoop Strategy & Pricing Docs) =====
@@ -332,6 +342,9 @@
     // ===== Store Initialization =====
     // The session stores ONLY the user's id. The user record is looked up in the accounts list on
     // every read, so it is never stale and the password is never copied into the session.
+    const SEED_USERS = BACKEND ? [] : DEFAULT_USERS;
+    const SEED_PRODUCTS = BACKEND ? [] : DEFAULT_PRODUCTS;
+
     const Store = {
         init() {
             const ensureList = (key, defaults) => {
@@ -340,8 +353,8 @@
                 if (raw) { try { ok = Array.isArray(JSON.parse(raw)); } catch { ok = false; } }
                 if (!ok) writeJSON(key, defaults);
             };
-            ensureList(KEYS.USERS, DEFAULT_USERS);
-            ensureList(KEYS.PRODUCTS, DEFAULT_PRODUCTS);
+            ensureList(KEYS.USERS, SEED_USERS);
+            ensureList(KEYS.PRODUCTS, SEED_PRODUCTS);
             ensureList(KEYS.BOOKINGS, []);
             ensureList(KEYS.WAITLIST, []);
             ensureList(KEYS.CONTACTS, []);
@@ -349,7 +362,7 @@
             // Older installs lack newer built-in accounts (listing owners). Add them without
             // touching existing accounts or creating duplicate emails.
             const users = this.getUsers();
-            const missing = DEFAULT_USERS.filter(d => !users.some(u => u.id === d.id || String(u.email).toLowerCase() === d.email));
+            const missing = SEED_USERS.filter(d => !users.some(u => u.id === d.id || String(u.email).toLowerCase() === d.email));
             if (missing.length) this.saveUsers(users.concat(missing));
 
             // Upgrade a legacy session (a full copy of the user, including the password) to id-only.
@@ -358,7 +371,7 @@
                 if (sess.id) writeJSON(KEYS.CURRENT_USER, sess.id); else lsRemove(KEYS.CURRENT_USER);
             }
         },
-        getUsers() { return readList(KEYS.USERS, DEFAULT_USERS); },
+        getUsers() { return readList(KEYS.USERS, SEED_USERS); },
         saveUsers(u) { writeJSON(KEYS.USERS, u); },
         getCurrentUser() {
             const raw = readJSON(KEYS.CURRENT_USER, null);
@@ -370,17 +383,294 @@
             if (user && user.id) writeJSON(KEYS.CURRENT_USER, user.id);
             else lsRemove(KEYS.CURRENT_USER);
         },
-        getProducts() { return readList(KEYS.PRODUCTS, DEFAULT_PRODUCTS); },
-        saveProducts(p) { writeJSON(KEYS.PRODUCTS, p); },
+        getProducts() { return readList(KEYS.PRODUCTS, SEED_PRODUCTS); },
+        saveProducts(p) {
+            const prev = BACKEND ? this.getProducts() : null;
+            writeJSON(KEYS.PRODUCTS, p);
+            if (BACKEND) Backend.syncProducts(prev, p);   // new/removed own listings -> server
+        },
         getBookings() { return readList(KEYS.BOOKINGS, []); },
         saveBookings(b) { writeJSON(KEYS.BOOKINGS, b); },
         getWaitlist() { return readList(KEYS.WAITLIST, []); },
+        getWaitlistCount() { return BACKEND ? Number(lsGet(KEYS.WL_COUNT) || 0) : this.getWaitlist().length; },
         saveWaitlist(w) { writeJSON(KEYS.WAITLIST, w); },
         getContacts() { return readList(KEYS.CONTACTS, []); },
         saveContacts(c) { writeJSON(KEYS.CONTACTS, c); }
     };
 
     Store.init();
+
+    // ===== Supabase backend client (plain fetch, no SDK) =====
+    // Reads: products, reviews, your profile, your bookings.
+    // Writes that touch other people's data (bookings, earnings, ratings, plan, boost,
+    // verify) are server-side functions (see sql/schema.sql); the browser can't forge them.
+    // localStorage is only a cache so pages paint instantly; the server is the source of truth.
+    const Backend = (() => {
+        if (!BACKEND) return { enabled: false, signOut() {}, start() {}, syncProducts() {} };
+
+        const base = String(CFG.supabaseUrl).replace(/\/+$/, '');
+        const anonKey = String(CFG.anonKey);
+        const fail = (message, status, data) => Object.assign(new Error(message), { status: status || 0, data });
+
+        async function request(path, opts = {}) {
+            const headers = { apikey: anonKey, Authorization: 'Bearer ' + (opts.token || anonKey) };
+            if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+            if (opts.prefer) headers.Prefer = opts.prefer;
+            let res;
+            try {
+                res = await fetch(base + path, {
+                    method: opts.method || 'GET',
+                    headers,
+                    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+                });
+            } catch {
+                throw fail('Could not reach the server. Check your internet connection and try again.', 0);
+            }
+            const text = await res.text();
+            let data = null;
+            if (text) { try { data = JSON.parse(text); } catch { data = text; } }
+            if (!res.ok) {
+                const msg = data && typeof data === 'object'
+                    ? (data.message || data.msg || data.error_description || data.error) : null;
+                throw fail(msg || ('Request failed (' + res.status + ')'), res.status, data);
+            }
+            return data;
+        }
+
+        // ----- session (access + refresh token kept in localStorage, like supabase-js) -----
+        const readSession = () => {
+            const s = readJSON(KEYS.SESSION, null);
+            return s && s.access_token && s.refresh_token ? s : null;
+        };
+        const saveSession = (r) => {
+            const s = {
+                access_token: r.access_token,
+                refresh_token: r.refresh_token,
+                expires_at: r.expires_at || (Math.floor(Date.now() / 1000) + (r.expires_in || 3600)),
+                user_id: r.user && r.user.id
+            };
+            writeJSON(KEYS.SESSION, s);
+            return s;
+        };
+
+        // Returns a valid access token (refreshing it if needed) or null when logged out.
+        // Refresh tokens rotate, so concurrent refreshes share one request.
+        async function getToken() {
+            const s = readSession();
+            if (!s) return null;
+            if (s.expires_at - 30 > Date.now() / 1000) return s.access_token;
+            if (!window.__rlRefresh) {
+                window.__rlRefresh = request('/auth/v1/token?grant_type=refresh_token', {
+                    method: 'POST', body: { refresh_token: s.refresh_token }
+                })
+                    .then(r => saveSession({ ...r, user: r.user || { id: s.user_id } }).access_token)
+                    .catch(e => {
+                        if (e.status >= 400 && e.status < 500) { lsRemove(KEYS.SESSION); lsRemove(KEYS.CURRENT_USER); }
+                        return null;
+                    })
+                    .finally(() => { window.__rlRefresh = null; });
+            }
+            return window.__rlRefresh;
+        }
+
+        async function authed(path, opts = {}) {
+            const token = await getToken();
+            if (!token) throw fail('Please log in first.', 401);
+            return request(path, { ...opts, token });
+        }
+        const rpc = (name, args) => authed('/rest/v1/rpc/' + name, { method: 'POST', body: args || {} });
+
+        // ----- row <-> app-shape mapping -----
+        const monthYear = (iso) => {
+            const d = new Date(iso);
+            return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+        };
+        const userFromRow = (r) => ({
+            id: r.id, name: r.name, email: r.email, role: r.role, college: r.college,
+            plan: r.plan, earnings: Number(r.earnings) || 0, joinedAt: r.joined_at
+        });
+        const productFromRow = (r, reviews) => ({
+            id: r.id, passportId: r.passport_id, name: r.name, category: r.category, emoji: r.emoji,
+            rentPrice: r.rent_price, rentUnit: r.rent_unit, resalePrice: r.resale_price, deposit: r.deposit,
+            ownerId: r.owner_id, ownerName: r.owner_name,
+            rating: Number(r.rating), reviewsCount: r.reviews_count, rentalsCount: r.rentals_count,
+            condition: r.condition, listedSince: r.listed_since, lastService: r.last_service,
+            verified: !!r.verified, featured: !!r.featured, mode: r.mode, description: r.description,
+            reviews: reviews || []
+        });
+        const bookingFromRow = (r) => ({
+            id: r.id, userId: r.user_id, productId: r.product_id, productName: r.product_name,
+            type: r.type, duration: r.duration, unit: r.unit, totalPaid: r.total_paid, deposit: r.deposit,
+            status: r.status, reviewed: !!r.reviewed, createdAt: String(r.created_at || '').slice(0, 10)
+        });
+        const productToRow = (p) => ({
+            id: p.id, passport_id: p.passportId, name: p.name, category: p.category, emoji: p.emoji,
+            rent_price: p.rentPrice, rent_unit: p.rentUnit, resale_price: p.resalePrice, deposit: p.deposit,
+            owner_name: p.ownerName, condition: p.condition, listed_since: p.listedSince,
+            last_service: p.lastService, mode: p.mode, description: p.description
+        });
+
+        // ----- pull fresh data from the server into the local cache -----
+        async function hydrate(opts = {}) {
+            if (!opts.force && window.__rlHydratedAt && Date.now() - window.__rlHydratedAt < 20000) return;
+            window.__rlHydratedAt = Date.now();
+            const token = await getToken();
+            const safe = (p) => p.catch(e => { console.warn('[ReLoop] sync failed:', e.message); return undefined; });
+            const jobs = [
+                safe(request('/rest/v1/products?select=*&order=created_at.desc', { token })),
+                safe(request('/rest/v1/reviews?select=*&order=created_at.desc&limit=1000', { token })),
+                safe(request('/rest/v1/rpc/waitlist_count', { method: 'POST', body: {}, token }))
+            ];
+            if (token) {
+                jobs.push(safe(request('/rest/v1/profiles?select=*', { token })));
+                jobs.push(safe(request('/rest/v1/bookings?select=*&order=created_at.desc', { token })));
+            }
+            const [prods, revs, wl, prof, books] = await Promise.all(jobs);
+
+            if (Array.isArray(prods)) {
+                const byProduct = {};
+                (Array.isArray(revs) ? revs : []).forEach(r => {
+                    (byProduct[r.product_id] = byProduct[r.product_id] || []).push({
+                        user: r.user_name, rating: r.rating, text: r.text, date: monthYear(r.created_at)
+                    });
+                });
+                writeJSON(KEYS.PRODUCTS, prods.map(r => productFromRow(r, (byProduct[r.id] || []).slice(0, 20))));
+            }
+            if (typeof wl === 'number') lsSet(KEYS.WL_COUNT, String(wl));
+
+            if (!token) {
+                lsRemove(KEYS.CURRENT_USER);
+                writeJSON(KEYS.USERS, []);
+                writeJSON(KEYS.BOOKINGS, []);
+            } else {
+                if (Array.isArray(prof)) {
+                    if (prof.length) {
+                        const u = userFromRow(prof[0]);
+                        writeJSON(KEYS.USERS, [u]);
+                        writeJSON(KEYS.CURRENT_USER, u.id);
+                    } else {   // account no longer exists
+                        lsRemove(KEYS.SESSION); lsRemove(KEYS.CURRENT_USER); writeJSON(KEYS.USERS, []);
+                    }
+                }
+                if (Array.isArray(books)) writeJSON(KEYS.BOOKINGS, books.map(bookingFromRow));
+            }
+        }
+
+        const refreshed = async (fn) => { const out = await fn(); await hydrate({ force: true }); return out; };
+
+        return {
+            enabled: true,
+
+            start(onChange) {
+                hydrate().then(onChange).catch(e => console.warn('[ReLoop] hydrate failed:', e.message));
+            },
+
+            async signIn(email, password) {
+                const r = await request('/auth/v1/token?grant_type=password', {
+                    method: 'POST', body: { email, password }
+                });
+                saveSession(r);
+                await hydrate({ force: true });
+                return Store.getCurrentUser();
+            },
+
+            async signUp({ name, college, email, role, password }) {
+                let r;
+                try {
+                    r = await request('/auth/v1/signup', {
+                        method: 'POST', body: { email, password, data: { name, college, role } }
+                    });
+                } catch (e) {
+                    if ((e.data && e.data.error_code === 'user_already_exists') || /already registered/i.test(e.message)) {
+                        throw fail('An account with this email already exists. Please Log In instead.', 422);
+                    }
+                    throw e;
+                }
+                const identities = r && (r.identities || (r.user && r.user.identities));
+                if (Array.isArray(identities) && identities.length === 0) {
+                    throw fail('An account with this email already exists. Please Log In instead.', 422);
+                }
+                if (r && r.access_token) {
+                    saveSession(r);
+                    await hydrate({ force: true });
+                    return { user: Store.getCurrentUser() };
+                }
+                return { needsConfirmation: true };   // project requires email confirmation
+            },
+
+            async signOut() {
+                const s = readSession();
+                lsRemove(KEYS.SESSION); lsRemove(KEYS.CURRENT_USER);
+                writeJSON(KEYS.USERS, []); writeJSON(KEYS.BOOKINGS, []);
+                window.__rlHydratedAt = 0;
+                if (s) { try { await request('/auth/v1/logout', { method: 'POST', token: s.access_token }); } catch { /* already local-logged-out */ } }
+            },
+
+            createBooking: (productId, type, duration, protection) => refreshed(() =>
+                rpc('create_booking', { p_product_id: productId, p_type: type, p_duration: duration, p_protection: !!protection })),
+            returnBooking: (id) => refreshed(() => rpc('return_booking', { p_booking_id: id })),
+            submitReview: (id, rating, text) => refreshed(() =>
+                rpc('submit_review', { p_booking_id: id, p_rating: rating, p_text: text })),
+            upgradePlan: () => refreshed(() => rpc('upgrade_plan')),
+            boost: (id) => refreshed(() => rpc('boost_product', { p_product_id: id })),
+            verify: (id) => refreshed(() => rpc('verify_product', { p_product_id: id })),
+
+            // Public forms: anyone may insert, nobody can read them back from the browser.
+            async joinWaitlist(entry) {
+                try {
+                    await request('/rest/v1/waitlist', {
+                        method: 'POST', prefer: 'return=minimal',
+                        body: { name: entry.name, email: entry.email, campus: entry.campus }
+                    });
+                    return 'added';
+                } catch (e) {
+                    if (e.status === 409) return 'exists';
+                    if (e.status === 400) throw fail('Please check your name and email and try again.', 400);
+                    throw e;
+                }
+            },
+            async sendContact(entry) {
+                try {
+                    await request('/rest/v1/contacts', {
+                        method: 'POST', prefer: 'return=minimal',
+                        body: { name: entry.name, email: entry.email, topic: entry.topic, message: entry.message }
+                    });
+                } catch (e) {
+                    if (e.status === 400) throw fail('Please check your details and try again.', 400);
+                    throw e;
+                }
+            },
+
+            // Called by Store.saveProducts: push my newly created / deleted listings to the server.
+            // Anything else in the list (ratings, flags, counters) is server-controlled.
+            syncProducts(prev, next) {
+                const me = Store.getCurrentUser();
+                if (!me || !prev) return;
+                const prevIds = new Set(prev.map(x => x.id));
+                const nextIds = new Set(next.map(x => x.id));
+                const added = next.filter(x => !prevIds.has(x.id) && x.ownerId === me.id);
+                const removed = prev.filter(x => !nextIds.has(x.id) && x.ownerId === me.id);
+                if (!added.length && !removed.length) return;
+                (async () => {
+                    try {
+                        for (const x of added) {
+                            await authed('/rest/v1/products', { method: 'POST', body: productToRow(x), prefer: 'return=minimal' });
+                        }
+                        for (const x of removed) {
+                            await authed('/rest/v1/products?id=eq.' + encodeURIComponent(x.id), { method: 'DELETE', prefer: 'return=minimal' });
+                        }
+                    } catch (e) {
+                        showToast('⚠️ ' + e.message, 6000);
+                    }
+                    try { await hydrate({ force: true }); } catch { /* keep cache */ }
+                    if (typeof window._refreshMarketplace === 'function') window._refreshMarketplace();
+                    if (typeof window._refreshPhone === 'function') window._refreshPhone();
+                    if (typeof window._refreshPassportExplorer === 'function') window._refreshPassportExplorer();
+                    if (typeof window._refreshChain === 'function') window._refreshChain();
+                })();
+            }
+        };
+    })();
 
     // Detects browsers that give every page its own storage (e.g. Firefox with double-clicked
     // file:// pages). Each page registers a probe id in storage AND in window.name (which follows
@@ -698,7 +988,10 @@
             paneLogin.style.display = 'none';
         });
 
-        document.getElementById('demoLoginBtn').addEventListener('click', () => {
+        if (BACKEND) {
+            const demoHint = document.querySelector('.demo-hint');   // demo accounts only exist in local mode
+            if (demoHint) demoHint.remove();
+        } else document.getElementById('demoLoginBtn').addEventListener('click', () => {
             const users = Store.getUsers();
             const demo = users[0];
             Store.setCurrentUser(demo);
@@ -713,6 +1006,22 @@
             const email = document.getElementById('loginEmail').value.trim().toLowerCase();
             const password = document.getElementById('loginPassword').value;
             const err = document.getElementById('loginError');
+            if (BACKEND) {
+                const btn = e.target.querySelector('button[type="submit"]');
+                if (btn) btn.disabled = true;
+                Backend.signIn(email, password).then(user => {
+                    syncAuthUI();
+                    closeModal();
+                    showToast(`👋 Welcome back${user ? ', ' + user.name : ''}!`);
+                    refreshAllDynamicViews();
+                }).catch(ex => {
+                    err.textContent = /invalid login|invalid_grant|invalid credentials/i.test(ex.message)
+                        ? 'Invalid email or password.' : ex.message;
+                    err.classList.add('visible');
+                    if (btn) btn.disabled = false;
+                });
+                return;
+            }
             const user = Store.getUsers().find(u => u.email.toLowerCase() === email && u.password === password);
             if (!user) {
                 err.textContent = 'Invalid email or password. Try the 1-Click Demo Login or create a new account!';
@@ -734,6 +1043,26 @@
             const role = document.getElementById('signupRole').value;
             const password = document.getElementById('signupPassword').value;
             const err = document.getElementById('signupError');
+
+            if (BACKEND) {
+                const btn = e.target.querySelector('button[type="submit"]');
+                if (btn) btn.disabled = true;
+                Backend.signUp({ name, college, email, role, password }).then(res => {
+                    closeModal();
+                    if (res.needsConfirmation) {
+                        showToast('📧 Almost there! Check your email to confirm your account, then log in.', 8000);
+                        return;
+                    }
+                    syncAuthUI();
+                    showToast(`🎉 Welcome to ReLoop, ${name}! Your free account is ready.`);
+                    refreshAllDynamicViews();
+                }).catch(ex => {
+                    err.textContent = ex.message;
+                    err.classList.add('visible');
+                    if (btn) btn.disabled = false;
+                });
+                return;
+            }
 
             const users = Store.getUsers();
             if (users.some(u => u.email.toLowerCase() === email)) {
@@ -838,12 +1167,12 @@
         const upgradeBtn = document.getElementById('dashUpgradeBtn');
         if (upgradeBtn) {
             upgradeBtn.addEventListener('click', () => {
-                upgradeUserPlan();
-                openDashboardModal();
+                afterAction(upgradeUserPlan(), openDashboardModal);
             });
         }
         document.getElementById('dashLogoutBtn').addEventListener('click', () => {
             Store.setCurrentUser(null);
+            Backend.signOut();
             syncAuthUI();
             closeModal();
             showToast('👋 Logged out of ReLoop.');
@@ -856,6 +1185,13 @@
                 const id = btn.getAttribute('data-return-booking');
                 const bookings = Store.getBookings();
                 const booking = bookings.find(b => b.id === id);
+                if (booking && BACKEND) {
+                    Backend.returnBooking(id).then(() => {
+                        showToast(`✅ Item returned! ${formatINR(booking.deposit)} security deposit refunded.`);
+                        openDashboardModal();
+                    }).catch(ex => showToast('⚠️ ' + ex.message));
+                    return;
+                }
                 if (booking) {
                     booking.status = 'Returned';
                     Store.saveBookings(bookings);
@@ -874,15 +1210,13 @@
 
         document.querySelectorAll('[data-boost-product]').forEach(btn => {
             btn.addEventListener('click', () => {
-                boostProduct(btn.getAttribute('data-boost-product'));
-                openDashboardModal();
+                afterAction(boostProduct(btn.getAttribute('data-boost-product')), openDashboardModal);
             });
         });
 
         document.querySelectorAll('[data-verify-product]').forEach(btn => {
             btn.addEventListener('click', () => {
-                verifyProduct(btn.getAttribute('data-verify-product'));
-                openDashboardModal();
+                afterAction(verifyProduct(btn.getAttribute('data-verify-product')), openDashboardModal);
             });
         });
 
@@ -896,6 +1230,12 @@
                 openDashboardModal();
             });
         });
+    }
+
+    // Runs `then` right away, or after a server action (promise) finishes.
+    function afterAction(result, then) {
+        if (result && typeof result.then === 'function') result.then(() => then());
+        else then();
     }
 
     function openReviewModal(bookingId) {
@@ -931,6 +1271,14 @@
             e.preventDefault();
             const stars = Number(document.getElementById('revStars').value);
             const text = document.getElementById('revText').value.trim();
+            if (BACKEND) {
+                Backend.submitReview(booking.id, stars, text).then(() => {
+                    showToast('⭐ Review added to Digital Product Passport!');
+                    refreshAllDynamicViews();
+                    openDashboardModal();
+                }).catch(ex => showToast('⚠️ ' + ex.message));
+                return;
+            }
             const user = Store.getCurrentUser();
             const products = Store.getProducts();
             const product = products.find(p => p.id === booking.productId);
@@ -1064,7 +1412,7 @@
             while (usedIds.has(`RL-2026-${codeMap[category]}-${num}`)) num = num >= 99999 ? 10000 : num + 1;
 
             const newProduct = {
-                id: 'prd-' + Date.now(),
+                id: 'prd-' + Date.now() + Math.random().toString(36).slice(2, 7),
                 passportId: `RL-2026-${codeMap[category]}-${num}`,
                 name,
                 category,
@@ -1232,6 +1580,18 @@
                     return;
                 }
                 const totals = renderBookingTotals();
+                if (BACKEND) {   // the server recomputes the price; the browser only sends the choices
+                    confirmBtn.disabled = true;
+                    Backend.createBooking(product.id, currentMode, totals.dur, protCheck.checked).then(() => {
+                        closeModal();
+                        showToast(`✅ ${currentMode === 'rent' ? 'Rental booked' : 'Resale purchased'} for ${product.name}! View in your Dashboard.`);
+                        refreshAllDynamicViews();
+                    }).catch(ex => {
+                        confirmBtn.disabled = false;
+                        showToast('⚠️ ' + ex.message);
+                    });
+                    return;
+                }
                 const bookings = Store.getBookings();
                 bookings.unshift({
                     id: 'bk-' + Date.now(),
@@ -1275,6 +1635,104 @@
     }
 
     // ===== Digital Product Passport Modal =====
+    // ===== Blockchain trust layer: hash-chained passport ledger =====
+    // Each passport's history becomes a list of blocks. A block's hash covers its own content AND
+    // the previous block's hash, so editing any past record breaks every block after it.
+    // Hashing is real SHA-256 (synchronous, no network). Head hashes are what a public-chain
+    // registry contract would store (see /blockchain).
+    function sha256Hex(input) {
+        const K = new Uint32Array([
+            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+            0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+            0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+            0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+        ]);
+        const data = new TextEncoder().encode(String(input));
+        const len = data.length;
+        const total = ((len + 9 + 63) >> 6) << 6;
+        const buf = new Uint8Array(total);
+        buf.set(data);
+        buf[len] = 0x80;
+        const dv = new DataView(buf.buffer);
+        dv.setUint32(total - 8, Math.floor(len / 0x20000000));
+        dv.setUint32(total - 4, (len << 3) >>> 0);
+        const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+        let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a,
+            h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+        const w = new Uint32Array(64);
+        for (let off = 0; off < total; off += 64) {
+            for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4);
+            for (let i = 16; i < 64; i++) {
+                const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+                const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+                w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+            }
+            let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+            for (let i = 0; i < 64; i++) {
+                const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+                const ch = (e & f) ^ (~e & g);
+                const t1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+                const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+                const maj = (a & b) ^ (a & c) ^ (b & c);
+                const t2 = (S0 + maj) >>> 0;
+                h = g; g = f; f = e; e = (d + t1) >>> 0;
+                d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+            }
+            h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+            h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+        }
+        return [h0, h1, h2, h3, h4, h5, h6, h7].map(x => x.toString(16).padStart(8, '0')).join('');
+    }
+
+    const Chain = (() => {
+        const ZERO = '0'.repeat(64);
+        // Stable JSON (sorted keys) so the same data always hashes the same.
+        const canon = (v) => Array.isArray(v)
+            ? '[' + v.map(canon).join(',') + ']'
+            : (v && typeof v === 'object')
+                ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
+                : JSON.stringify(v);
+        const hashBlock = (b, prev) => sha256Hex([b.index, b.type, b.date, canon(b.data), prev].join('|'));
+        const short = (h) => '0x' + h.slice(0, 6) + '\u2026' + h.slice(-4);
+
+        function build(product) {
+            const events = [{
+                type: 'PASSPORT_CREATED', date: product.listedSince || '\u2014',
+                data: {
+                    passportId: product.passportId, name: product.name, category: product.category,
+                    owner: product.ownerName, condition: product.condition
+                }
+            }];
+            if (product.lastService) events.push({ type: 'SERVICE_RECORDED', date: '\u2014', data: { note: product.lastService } });
+            if (product.verified) events.push({ type: 'VERIFIED', date: '\u2014', data: { status: 'Enhanced verification passed' } });
+            if (Number(product.rentalsCount) > 0) events.push({ type: 'RENTALS_COMPLETED', date: '\u2014', data: { completedRentals: Number(product.rentalsCount) } });
+            // reviews are stored newest-first; the ledger is oldest-first
+            (product.reviews || []).slice().reverse().forEach(r => events.push({
+                type: 'REVIEW_ADDED', date: r.date || '\u2014', data: { reviewer: r.user, rating: Number(r.rating), comment: r.text }
+            }));
+            let prev = ZERO;
+            const blocks = events.map((e, i) => {
+                const b = { index: i, type: e.type, date: e.date, data: e.data, prevHash: prev };
+                b.hash = hashBlock(b, prev);
+                prev = b.hash;
+                return b;
+            });
+            return { blocks, head: prev, count: blocks.length };
+        }
+
+        function badge(product) {
+            const l = build(product);
+            return `\u2713 ${l.count} blocks \u00B7 ${short(l.head)} ` +
+                `<a class="chain-link" href="blockchain.html?passport=${encodeURIComponent(product.passportId)}">View ledger</a>`;
+        }
+        return { ZERO, canon, hashBlock, build, badge, short };
+    })();
+    window.ReLoopChain = { sha256Hex, build: Chain.build, canon: Chain.canon };   // handy for developers and tests
+
     function openPassportModal(productId) {
         const product = Store.getProducts().find(p => p.id === productId);
         if (!product) return;
@@ -1310,6 +1768,7 @@
                     <div class="passport-row"><span class="passport-label">🛠️ Maintenance Log</span><span class="passport-value">${escapeHTML(product.lastService)}</span></div>
                     <div class="passport-row"><span class="passport-label">📊 Condition</span><span class="passport-value condition-good">${escapeHTML(product.condition)}</span></div>
                     <div class="passport-row"><span class="passport-label">🛡️ Passport Status</span><span class="passport-value condition-good">${product.verified ? '✓ Verified Authentic' : 'Standard Passport'}</span></div>
+                    <div class="passport-row"><span class="passport-label">⛓️ Blockchain Ledger</span><span class="passport-value condition-good">${Chain.badge(product)}</span></div>
                 </div>
             </div>
             <h4 style="margin-bottom:10px">⭐ Verified Renter Reviews (${product.reviewsCount})</h4>
@@ -1333,6 +1792,13 @@
         if (user.plan === 'Premium Seller') {
             showToast('⭐ You are already a Premium Seller.');
             return;
+        }
+        if (BACKEND) {
+            return Backend.upgradePlan().then(() => {
+                syncAuthUI();
+                refreshAllDynamicViews();
+                showToast('⭐ Premium Seller plan activated (₹199–₹499/mo)! All your listings are boosted.');
+            }).catch(ex => showToast('⚠️ ' + ex.message));
         }
         const users = Store.getUsers();
         const idx = users.findIndex(u => u.id === user.id);
@@ -1358,6 +1824,12 @@
             showToast('🔒 You can only boost your own listings.');
             return;
         }
+        if (BACKEND) {
+            return Backend.boost(productId).then(() => {
+                showToast(`📌 "${item.name}" boosted as Featured Listing (₹49)!`);
+                refreshAllDynamicViews();
+            }).catch(ex => showToast('⚠️ ' + ex.message));
+        }
         item.featured = true;
         Store.saveProducts(products);
         showToast(`📌 "${item.name}" boosted as Featured Listing (₹49)!`);
@@ -1371,6 +1843,12 @@
         if (!user || !item || item.ownerId !== user.id) {
             showToast('🔒 You can only verify your own listings.');
             return;
+        }
+        if (BACKEND) {
+            return Backend.verify(productId).then(() => {
+                showToast(`🛡️ "${item.name}" is now Enhanced Verified (₹99)!`);
+                refreshAllDynamicViews();
+            }).catch(ex => showToast('⚠️ ' + ex.message));
         }
         item.verified = true;
         Store.saveProducts(products);
@@ -1417,7 +1895,7 @@
             btn.addEventListener('click', () => {
                 const id = btn.getAttribute('data-pick-id');
                 if (type === 'boost') boostProduct(id);
-                else verifyProduct(id);
+                else verifyProduct(id);   // (server-backed versions return a promise; UI refreshes themselves)
                 closeModal();
             });
         });
@@ -1425,7 +1903,7 @@
 
     // ===== Waitlist, Contact & Support Modals =====
     function openWaitlistModal() {
-        const count = 420 + Store.getWaitlist().length;
+        const count = 420 + Store.getWaitlistCount();
         openModal(`
             <div class="modal-header">
                 <h3>🌱 Join the ReLoop Campus Waitlist</h3>
@@ -1453,6 +1931,20 @@
             e.preventDefault();
             const list = Store.getWaitlist();
             const wlEmail = document.getElementById('wlEmail').value.trim();
+            if (BACKEND) {
+                Backend.joinWaitlist({
+                    name: document.getElementById('wlName').value.trim(),
+                    email: wlEmail,
+                    campus: document.getElementById('wlCampus').value.trim()
+                }).then(result => {
+                    closeModal();
+                    showToast(result === 'exists'
+                        ? '✅ You are already on the ReLoop Campus Waitlist.'
+                        : '🎉 Spot reserved! You are on the ReLoop Campus Waitlist.');
+                    if (result === 'added') lsSet(KEYS.WL_COUNT, String(Store.getWaitlistCount() + 1));
+                }).catch(ex => showToast('⚠️ ' + ex.message));
+                return;
+            }
             if (list.some(w => String(w.email).toLowerCase() === wlEmail.toLowerCase())) {
                 closeModal();
                 showToast('✅ You are already on the ReLoop Campus Waitlist.');
@@ -1506,6 +1998,18 @@
 
         document.getElementById('contactForm').addEventListener('submit', (e) => {
             e.preventDefault();
+            if (BACKEND) {
+                Backend.sendContact({
+                    name: document.getElementById('ctName').value.trim(),
+                    email: document.getElementById('ctEmail').value.trim(),
+                    topic: document.getElementById('ctTopic').value,
+                    message: document.getElementById('ctMsg').value.trim()
+                }).then(() => {
+                    closeModal();
+                    showToast('📩 Message sent! The ReLoop team will respond shortly.');
+                }).catch(ex => showToast('⚠️ ' + ex.message));
+                return;
+            }
             const contacts = Store.getContacts();
             contacts.push({
                 name: document.getElementById('ctName').value.trim(),
@@ -1866,6 +2370,7 @@
                     <div class="passport-row"><span class="passport-label">🛠️ Last Service</span><span class="passport-value">${escapeHTML(p.lastService)}</span></div>
                     <div class="passport-row"><span class="passport-label">📊 Condition</span><span class="passport-value condition-good">${escapeHTML(p.condition)}</span></div>
                     <div class="passport-row"><span class="passport-label">🛡️ Verified</span><span class="passport-value condition-good">${p.verified ? '✓ Verified Product' : 'Standard Passport'}</span></div>
+                    <div class="passport-row"><span class="passport-label">⛓️ Blockchain Ledger</span><span class="passport-value condition-good">${Chain.badge(p)}</span></div>
                 </div>
                 <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
                     <button type="button" class="btn btn-primary btn-sm" data-open-product="${p.id}">Book / Buy Item</button>
@@ -1900,6 +2405,151 @@
             });
         }
         window._refreshPassportExplorer = () => { populateSelect(); renderExplorer(); };
+    }
+
+    // ===== Blockchain page: hash playground + ledger explorer =====
+    function initBlockchainPage() {
+        const hashIn = document.getElementById('hashInput');
+        const hashOut = document.getElementById('hashOutput');
+        if (hashIn && hashOut) {
+            const update = () => { hashOut.textContent = sha256Hex(hashIn.value); };
+            hashIn.addEventListener('input', update);
+            update();
+        }
+
+        const selectEl = document.getElementById('chainSelect');
+        const listEl = document.getElementById('chainBlocks');
+        const sumEl = document.getElementById('chainSummary');
+        const statusEl = document.getElementById('chainStatus');
+        const verifyBtn = document.getElementById('chainVerifyBtn');
+        const resetBtn = document.getElementById('chainResetBtn');
+        const tamperBtn = document.getElementById('chainTamperBtn');
+        const tamperSel = document.getElementById('chainTamperIndex');
+        if (!selectEl || !listEl || !sumEl || !statusEl) return;
+
+        let stored = null, working = null, results = [], edited = null, busy = false;
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const params = new URLSearchParams(typeof window.__RL_QS === 'string' ? window.__RL_QS : window.location.search);
+
+        function setStatus(kind, text) {
+            statusEl.className = 'chain-status chain-status-' + kind;
+            statusEl.textContent = text;
+        }
+        function setBusy(v) {
+            busy = v;
+            [verifyBtn, resetBtn, tamperBtn, selectEl, tamperSel].forEach(el => { if (el) el.disabled = v; });
+        }
+        function currentProduct() {
+            const products = Store.getProducts();
+            return products.find(x => x.id === selectEl.value) || products[0];
+        }
+        function populate(wantedId) {
+            const products = Store.getProducts();
+            const keep = wantedId || selectEl.value;
+            selectEl.innerHTML = products.map(x => `<option value="${escapeHTML(x.id)}">${x.emoji} ${escapeHTML(x.name)} (${escapeHTML(x.passportId)})</option>`).join('');
+            if (keep && products.some(x => x.id === keep)) selectEl.value = keep;
+        }
+
+        function render() {
+            if (!stored) { sumEl.innerHTML = ''; listEl.innerHTML = '<p class="dash-item-sub">No passports available yet.</p>'; return; }
+            const prod = currentProduct();
+            sumEl.innerHTML = `
+                <div class="chain-stat"><span>Passport</span><strong>${prod.emoji} ${escapeHTML(prod.name)}</strong><br><code>${escapeHTML(prod.passportId)}</code></div>
+                <div class="chain-stat"><span>Blocks</span><strong>${stored.count}</strong></div>
+                <div class="chain-stat"><span>Head hash (anchor payload)</span><code id="chainHead">${stored.head}</code></div>
+                <div class="chain-stat"><span>Network</span><strong>ReLoop prototype ledger</strong> <span class="chain-pill">off-chain</span></div>`;
+            listEl.innerHTML = working.map((b, i) => {
+                const r = results[i];
+                const state = r ? (r.ok ? 'ok' : 'bad') : 'idle';
+                const mark = r ? (r.ok ? '\u2713 Verified' : '\u2717 Hash mismatch') : 'Not verified yet';
+                const rows = Object.keys(b.data).map(k => {
+                    const isEdited = edited && edited.index === i && edited.key === k;
+                    return `<div><b>${escapeHTML(k)}</b><span class="${isEdited ? 'chain-edited' : ''}">${escapeHTML(String(b.data[k]))}</span></div>`;
+                }).join('');
+                const recomputed = r && !r.ok
+                    ? `<div><label>Recomputed</label><code class="chain-bad-hash">${r.recomputed}</code></div>` : '';
+                return `
+                <article class="chain-block" data-state="${state}" data-index="${i}">
+                    <div class="chain-block-head">
+                        <span class="chain-idx">#${b.index}</span>
+                        <span class="chain-type">${escapeHTML(b.type)}</span>
+                        <span class="chain-date">${escapeHTML(b.date)}</span>
+                        <span class="chain-state">${mark}</span>
+                    </div>
+                    <div class="chain-data">${rows}</div>
+                    <div class="chain-hashes">
+                        <div><label>Prev hash</label><code>${stored.blocks[i].prevHash}</code></div>
+                        <div><label>Block hash</label><code>${stored.blocks[i].hash}</code></div>
+                        ${recomputed}
+                    </div>
+                </article>`;
+            }).join('');
+            tamperSel.innerHTML = working.map((b, i) => `<option value="${i}">Block #${i} \u00B7 ${escapeHTML(b.type)}</option>`).join('');
+            if (edited) tamperSel.value = String(edited.index);
+        }
+
+        function load() {
+            const prod = currentProduct();
+            if (!prod) { stored = null; working = null; render(); setStatus('info', 'No passports available yet.'); return; }
+            stored = Chain.build(prod);
+            working = stored.blocks.map(b => ({ ...b, data: { ...b.data } }));
+            results = []; edited = null;
+            render();
+            setStatus('info', `Ledger built from ${prod.name}'s passport: ${stored.count} blocks. Click "Verify chain" to check every hash.`);
+        }
+
+        async function verify() {
+            if (busy || !stored) return;
+            setBusy(true);
+            results = [];
+            let prev = Chain.ZERO, firstBad = -1;
+            setStatus('info', 'Verifying\u2026 recomputing each block from its content and the previous hash.');
+            for (let i = 0; i < working.length; i++) {
+                const h = Chain.hashBlock(working[i], prev);
+                const ok = h === stored.blocks[i].hash;
+                results[i] = { ok, recomputed: h };
+                if (!ok && firstBad < 0) firstBad = i;
+                prev = h;
+                render();
+                await sleep(120);
+            }
+            setBusy(false);
+            render();
+            if (firstBad < 0) {
+                setStatus('ok', `\u2705 Chain intact: all ${working.length} blocks verified. The head hash matches the anchored value.`);
+            } else {
+                const broken = working.length - firstBad;
+                setStatus('bad', `\u274C Tampering detected at block #${firstBad}. ${broken} block${broken > 1 ? 's' : ''} no longer match their hashes (the change cascades forward).`);
+                const badEl = listEl.querySelector('.chain-block[data-state="bad"]');
+                if (badEl && badEl.scrollIntoView) badEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        function tamper() {
+            if (busy || !working) return;
+            const i = Number(tamperSel.value) || 0;
+            const b = working[i];
+            if (!b) return;
+            const key = Object.keys(b.data)[0];
+            const from = b.data[key];
+            let to;
+            if (key === 'rating') to = Number(from) >= 3 ? 1 : 5;
+            else if (typeof from === 'number') to = from + 10;
+            else to = 'EDITED';
+            b.data[key] = to;
+            edited = { index: i, key, from, to };
+            results = [];
+            render();
+            setStatus('info', `Block #${i}: "${key}" changed from ${JSON.stringify(from)} to ${JSON.stringify(to)}. Now click "Verify chain".`);
+        }
+
+        populate(params.get('passport') ? (Store.getProducts().find(x => x.passportId === params.get('passport')) || {}).id : null);
+        load();
+        selectEl.addEventListener('change', load);
+        verifyBtn.addEventListener('click', verify);
+        resetBtn.addEventListener('click', load);
+        tamperBtn.addEventListener('click', tamper);
+        window._refreshChain = () => { if (busy) return; populate(); load(); };
     }
 
     // ===== Pricing Page: Interactive Calculator & Tier Actions =====
@@ -2089,6 +2739,7 @@
                 else if (action === 'upgrade-premium') upgradeUserPlan();
                 else if (action === 'logout') {
                     Store.setCurrentUser(null);
+                    Backend.signOut();
                     syncAuthUI();
                     showToast('👋 Logged out of ReLoop.');
                     refreshAllDynamicViews();
@@ -2162,6 +2813,7 @@
         if (typeof window._refreshMarketplace === 'function') window._refreshMarketplace();
         if (typeof window._refreshPhone === 'function') window._refreshPhone();
         if (typeof window._refreshPassportExplorer === 'function') window._refreshPassportExplorer();
+        if (typeof window._refreshChain === 'function') window._refreshChain();
     }
 
     // ===== Boot =====
@@ -2173,10 +2825,12 @@
         initMarketplaceSection();
         initTransactionSimulator();
         initHowItWorksPage();
+        initBlockchainPage();
         initPricingPage();
         initRoadmapPage();
         initAboutCostEstimator();
         initScrollReveal();
+        if (BACKEND) Backend.start(() => { syncAuthUI(); refreshAllDynamicViews(); });
         if (!storageState.available) notifyStorageProblem();
         checkStorageSharedBetweenPages();
     });

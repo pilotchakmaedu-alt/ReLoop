@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blockchain Trust Layer — ReLoop</title>
+    <script>try{if(localStorage.getItem('reloop_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♻️</text></svg>">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar" id="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="logo">
+                <span class="logo-icon">♻️</span>
+                <span class="logo-text">Re<span class="highlight">Loop</span></span>
+            </a>
+            <ul class="nav-links" id="navLinks">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="marketplace.html">Marketplace</a></li>
+                <li><a href="how-it-works.html">How It Works</a></li>
+                <li><a href="blockchain.html" class="active">Blockchain</a></li>
+                <li><a href="pricing.html">Pricing</a></li>
+                <li><a href="roadmap.html">Roadmap</a></li>
+                <li><a href="about.html">About</a></li>
+            </ul>
+            <div class="nav-right">
+                <button type="button" class="theme-toggle" id="themeToggle" data-theme-toggle aria-label="Toggle light and dark theme">
+                    <span class="theme-toggle-icon">🌙</span><span>Dark</span>
+                </button>
+                <div class="nav-actions" id="navActions">
+                    <button type="button" class="btn btn-outline btn-sm" data-action="open-login">Log In</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-action="open-signup">Get Started</button>
+                </div>
+                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle menu">
+                    <span></span><span></span><span></span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Page Hero -->
+    <section class="page-hero">
+        <div class="container">
+            <span class="section-tag">⛓️ Trust Layer</span>
+            <h1>Blockchain-Backed <span class="gradient-text">Trust</span></h1>
+            <p class="page-hero-desc">Every Digital Product Passport is a tamper-evident chain of records. Each event, from listing to service to review, is hashed and linked to the one before it, so history can't be quietly rewritten.</p>
+        </div>
+    </section>
+
+    <!-- Why -->
+    <section class="section">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Why Blockchain</span>
+                <h2>Trust You Can <span class="gradient-text">Check Yourself</span></h2>
+                <p class="section-desc">Second-hand and peer-to-peer rentals depend on trust. A blockchain-style ledger replaces "take my word for it" with proof anyone can verify.</p>
+            </div>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">🔒</div>
+                    <h3>Tamper-Evident History</h3>
+                    <p>Each record is sealed with a SHA-256 fingerprint that includes the previous record. Change anything in the past and every fingerprint after it stops matching.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🧾</div>
+                    <h3>Transparent Provenance</h3>
+                    <p>Anyone can verify a passport's history in their own browser. Buyers and renters don't have to trust a seller's word or a screenshot.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🤝</div>
+                    <h3>Smart-Contract Deposits <span class="chain-pill chain-pill-planned">Planned</span></h3>
+                    <p>Security deposits will be held by a smart contract and released automatically when a return is confirmed. Faster refunds, fewer disputes.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How it works -->
+    <section class="section section-alt">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">The Mechanism</span>
+                <h2>How the <span class="gradient-text">Ledger</span> Works</h2>
+                <p class="section-desc">Four simple ideas turn an ordinary history log into one that can't be edited without anyone noticing.</p>
+            </div>
+            <div class="detail-steps">
+                <div class="detail-step">
+                    <div class="detail-step-num">1</div>
+                    <div class="detail-step-content">
+                        <h3>Something Happens</h3>
+                        <p>A product is listed, serviced, verified, rented or reviewed. Each of these becomes a record on its passport.</p>
+                    </div>
+                </div>
+                <div class="detail-step">
+                    <div class="detail-step-num">2</div>
+                    <div class="detail-step-content">
+                        <h3>It Is Hashed</h3>
+                        <p>The record is turned into a unique SHA-256 fingerprint. Even a one-letter change produces a completely different hash. Try it below.</p>
+                    </div>
+                </div>
+                <div class="detail-step">
+                    <div class="detail-step-num">3</div>
+                    <div class="detail-step-content">
+                        <h3>It Is Chained</h3>
+                        <p>Each block stores the hash of the block before it. That locks the whole history in order: edit one block and all later blocks break.</p>
+                    </div>
+                </div>
+                <div class="detail-step">
+                    <div class="detail-step-num">4</div>
+                    <div class="detail-step-content">
+                        <h3>It Is Anchored <span class="chain-pill chain-pill-planned">Next step</span></h3>
+                        <p>The latest (head) hash is published to a public blockchain as a permanent timestamp. The registry contract is included in the project; deploying it is the next step.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Hash playground -->
+    <section class="section">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Try It</span>
+                <h2>One Letter Changes <span class="gradient-text">Everything</span></h2>
+                <p class="section-desc">Type anything. The fingerprint below is a real SHA-256 hash, computed live in your browser.</p>
+            </div>
+            <div class="chain-playground">
+                <label for="hashInput" class="chain-label">Your text</label>
+                <input type="text" id="hashInput" class="form-control" value="Canon EOS M50, condition: Excellent" autocomplete="off" spellcheck="false">
+                <label class="chain-label">SHA-256 fingerprint</label>
+                <code id="hashOutput" class="chain-hash-out" aria-live="polite"></code>
+                <p class="chain-hint">Now change a single character above and watch all 64 characters change.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Ledger explorer -->
+    <section class="section section-alt" id="ledger">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Live Ledger Explorer</span>
+                <h2>Verify a <span class="gradient-text">Passport's Chain</span></h2>
+                <p class="section-desc">Pick a passport and verify its chain. Then simulate tampering with a past record and see exactly where the chain breaks.</p>
+            </div>
+
+            <div class="chain-toolbar">
+                <select id="chainSelect" class="mp-select" aria-label="Select a product passport"></select>
+                <button type="button" class="btn btn-primary btn-sm" id="chainVerifyBtn">✔ Verify chain</button>
+                <button type="button" class="btn btn-outline btn-sm" id="chainResetBtn">↺ Reset</button>
+            </div>
+
+            <div class="chain-tamper">
+                <span class="chain-label">Tamper test:</span>
+                <select id="chainTamperIndex" class="mp-select" aria-label="Choose a block to tamper with"></select>
+                <button type="button" class="btn btn-danger-outline btn-sm" id="chainTamperBtn">✏️ Edit this record</button>
+            </div>
+
+            <div id="chainStatus" class="chain-status chain-status-info" role="status" aria-live="polite"></div>
+            <div id="chainSummary" class="chain-summary"></div>
+
+            <div class="chain-onchain" id="chainOnchain">
+                <div class="chain-onchain-head">
+                    <h3>⛓️ On-chain anchoring</h3>
+                    <span class="chain-pill" id="ocPill">Not configured</span>
+                </div>
+                <p class="chain-onchain-desc">Publish this passport's head hash to a public blockchain, or check whether it already matches what is recorded on-chain.</p>
+                <p class="chain-onchain-meta" id="ocInfo"></p>
+                <div class="chain-toolbar">
+                    <button type="button" class="btn btn-outline btn-sm" id="ocConnectBtn">🦊 Connect wallet</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="ocAnchorBtn">⚓ Anchor on-chain</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="ocCheckBtn">🔍 Check on-chain</button>
+                </div>
+                <div id="ocResult" class="chain-status chain-status-info" role="status" aria-live="polite" hidden></div>
+            </div>
+            <div id="chainBlocks" class="chain-blocks"></div>
+        </div>
+    </section>
+
+    <!-- Status -->
+    <section class="section">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Where This Stands</span>
+                <h2>What Is Live, <span class="gradient-text">What Is Next</span></h2>
+                <p class="section-desc">We want to be precise about what exists today.</p>
+            </div>
+            <div class="chain-roadmap">
+                <div class="chain-road-item">
+                    <span class="chain-pill chain-pill-live">Live</span>
+                    <div><h4>Hash-chained passport ledger</h4><p>Built from each product's passport records and verifiable on this page with real SHA-256 hashing.</p></div>
+                </div>
+                <div class="chain-road-item">
+                    <span class="chain-pill chain-pill-ready">Built, needs contract</span>
+                    <div><h4>Public-chain anchoring with a wallet</h4><p>Connect a wallet, anchor a head hash and verify it against the chain (panel above). Built, but it needs the registry contract (<code>blockchain/</code>) deployed to a network such as Polygon Amoy and its address set in the site settings. Not yet tested on a live network.</p></div>
+                </div>
+                <div class="chain-road-item">
+                    <span class="chain-pill chain-pill-planned">Year 2</span>
+                    <div><h4>Automatic anchoring</h4><p>Head hashes of every passport are published on-chain automatically as products change hands.</p></div>
+                </div>
+                <div class="chain-road-item">
+                    <span class="chain-pill chain-pill-planned">Year 3</span>
+                    <div><h4>Smart-contract deposit escrow</h4><p>Deposits held and released by a contract once a return is confirmed.</p></div>
+                </div>
+            </div>
+            <div class="chain-note">
+                <strong>Transparency note:</strong> today the ledger runs inside the ReLoop prototype, not on a public network. It demonstrates the mechanism. The permanence guarantee arrives once head hashes are anchored on a public blockchain.
+            </div>
+        </div>
+    </section>
+
+    <!-- Developers -->
+    <section class="section section-alt">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">For Developers</span>
+                <h2>The <span class="gradient-text">Spec</span> in Two Lines</h2>
+            </div>
+            <div class="chain-spec">
+                <pre class="chain-code"><code>hash(block) = SHA-256( index | type | date | canonicalJSON(data) | previousHash )
+
+// ReLoopPassportRegistry.sol
+function anchor(string passportId, bytes32 headHash, uint32 blockCount) external;
+function verify(string passportId, bytes32 headHash) external view returns (bool);</code></pre>
+                <div class="chain-spec-cta">
+                    <a href="marketplace.html" class="btn btn-primary">Explore Passports in the Marketplace →</a>
+                    <a href="how-it-works.html" class="btn btn-outline">How ReLoop Works</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div class="footer-brand">
+                    <a href="index.html" class="logo">
+                        <span class="logo-icon">♻️</span>
+                        <span class="logo-text">Re<span class="highlight">Loop</span></span>
+                    </a>
+                    <p>Circular Rental, Resale &amp; Reuse Marketplace.</p>
+                </div>
+                <div class="footer-links">
+                    <h4>Platform</h4>
+                    <ul>
+                        <li><a href="marketplace.html">Marketplace</a></li>
+                        <li><a href="how-it-works.html">How It Works</a></li>
+                        <li><a href="blockchain.html">Blockchain</a></li>
+                        <li><a href="pricing.html">Pricing</a></li>
+                        <li><a href="roadmap.html">Roadmap</a></li>
+                        <li><a href="about.html">About</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4>Categories</h4>
+                    <ul>
+                        <li><a href="marketplace.html?category=Cameras">Cameras</a></li>
+                        <li><a href="marketplace.html?category=Laptops">Laptops</a></li>
+                        <li><a href="marketplace.html?category=Bicycles">Bicycles</a></li>
+                        <li><a href="marketplace.html?category=Accessories">Accessories</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4>Support</h4>
+                    <ul>
+                        <li><a href="#" data-info-modal="help">Help Center</a></li>
+                        <li><a href="#" data-info-modal="safety">Safety</a></li>
+                        <li><a href="#" data-info-modal="terms">Terms</a></li>
+                        <li><a href="#" data-info-modal="privacy">Privacy</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2026 ReLoop. Digital Economy Project — Circular Marketplace.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="js/main.js"></script>
+</body>
+</html>

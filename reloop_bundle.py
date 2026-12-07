@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 
 SITE_DIR = Path(__file__).parent / "site"
-PAGES = ["index", "marketplace", "how-it-works", "pricing", "roadmap", "about"]
+PAGES = ["index", "marketplace", "how-it-works", "blockchain", "pricing", "roadmap", "about"]
 
 CSS_TAG = '<link rel="stylesheet" href="css/style.css">'
 JS_TAG = '<script src="js/main.js"></script>'
@@ -64,6 +64,47 @@ def supabase_config(url: str | None, anon_key: str | None) -> dict | None:
     return {"supabaseUrl": url.rstrip("/"), "anonKey": anon_key}
 
 
+def chain_config(
+    chain_id,
+    contract_address: str | None,
+    name: str | None = None,
+    rpc_url: str | None = None,
+    explorer_url: str | None = None,
+    currency_symbol: str | None = None,
+    currency_name: str | None = None,
+) -> dict | None:
+    """Validate the optional public-chain settings sent to the browser.
+
+    Returns None when no contract is configured (the site then stays off-chain).
+    Raises ValueError for malformed values. Nothing secret belongs here: a wallet, not this
+    site, holds any private key, and the contract address / RPC URL are public by nature.
+    """
+    if not contract_address:
+        return None
+    import re
+
+    contract_address = str(contract_address).strip()
+    if not re.fullmatch(r"0x[0-9a-fA-F]{40}", contract_address):
+        raise ValueError("contract_address must look like 0x followed by 40 hex characters")
+    try:
+        cid = int(chain_id)
+    except (TypeError, ValueError):
+        raise ValueError("chain_id must be a whole number, e.g. 80002 for Polygon Amoy") from None
+    if cid <= 0:
+        raise ValueError("chain_id must be positive")
+    for label, url in (("rpc_url", rpc_url), ("explorer_url", explorer_url)):
+        if url and not str(url).strip().startswith("https://"):
+            raise ValueError(f"{label} must start with https://")
+    cfg = {"chainId": cid, "contractAddress": contract_address, "name": (name or f"Chain {cid}").strip()}
+    if rpc_url:
+        cfg["rpcUrl"] = str(rpc_url).strip()
+    if explorer_url:
+        cfg["explorerUrl"] = str(explorer_url).strip().rstrip("/")
+    if currency_symbol:
+        cfg["currency"] = {"name": (currency_name or currency_symbol).strip(), "symbol": currency_symbol.strip(), "decimals": 18}
+    return cfg
+
+
 def _js_literal(obj) -> str:
     """JSON that is safe to embed inside an inline <script> block."""
     return (
@@ -79,7 +120,7 @@ _ROUTER_JS = r"""
   var D = __DATA__;
   var START = __START__;
   var CONFIG = __CONFIG__;
-  var PAGE_RE = /^(index|marketplace|how-it-works|pricing|roadmap|about)\.html(\?.*)?$/;
+  var PAGE_RE = /^(index|marketplace|how-it-works|blockchain|pricing|roadmap|about)\.html(\?.*)?$/;
   var CSS_TAG = __CSS_TAG__;
   var JS_TAG = __JS_TAG__;
   var current = null;
