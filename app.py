@@ -1,10 +1,4 @@
-"""ReLoop — Streamlit host for the static ReLoop website.
 
-Run locally:   streamlit run app.py   (NOT `python app.py`)
-Deploy:        push this folder to GitHub -> share.streamlit.io -> main file: app.py
-
-Optional deep links:  ?page=marketplace   ?page=marketplace&category=Cameras
-"""
 import streamlit as st
 
 from reloop_bundle import PAGES, build_shell, chain_config, load_site, supabase_config

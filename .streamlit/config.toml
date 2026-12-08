@@ -7,3 +7,6 @@ gatherUsageStats = false
 [theme]
 base = "light"
 primaryColor = "#10b981"
+
+[server]
+enableStaticServing = true
